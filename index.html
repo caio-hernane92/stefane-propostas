@@ -227,7 +227,6 @@
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
-                    // Aumentado em +2 números: de 21/24 para 23/26
                     const tamanhoEntregas = textoCompleto.length > 20 ? 23 : 26;
                     const limiteCaracteres = 30;
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
@@ -241,7 +240,6 @@
                             color: corTexto,
                         });
                         
-                        // Ajuste proporcional do espaçamento para a nova fonte
                         const espacamentoLinha = tamanhoEntregas === 23 ? 26 : 30;
                         yPosEntregas -= espacamentoLinha; 
                     });
@@ -253,9 +251,9 @@
                 const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
                 
-                // Ajustado Y em -1 cm (matematicamente, desceu 1 cm a partir do topo)
-                // Anteriormente era 25 cm, agora é 26 cm do topo
-                const yPosInvestimento = alturaPagina - (26 * cmParaPt); 
+                // Ajustado Y para subir 2,5 cm
+                // De 26 cm, foi reduzido para 23.5 cm a partir do topo
+                const yPosInvestimento = alturaPagina - (23.5 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
                 
@@ -271,6 +269,8 @@
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
                 const tamanhoExtenso = 20; 
                 const xPosExtenso = 8 * cmParaPt; 
+                
+                // Posicionado automaticamente 1,2 cm abaixo do número, que também subiu 2,5 cm
                 let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
                 
                 const linhasExtenso = quebrarTexto(textoPorExtenso, 37);
