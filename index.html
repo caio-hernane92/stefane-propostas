@@ -15,13 +15,6 @@
         <h1 class="text-2xl font-bold text-center mb-6 text-pink-600">Gerador de Proposta</h1>
         
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega</label>
-            <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
-                <option value="">Carregando opções da planilha...</option>
-            </select>
-        </div>
-
-        <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Nome do Cliente</label>
             <input type="text" id="nomeClienteInput" placeholder="Ex: João da Silva" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
@@ -29,6 +22,13 @@
         <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Tempo de Show (Horas)</label>
             <input type="text" id="tempoShowInput" placeholder="Ex: 2" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega</label>
+            <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
+                <option value="">Carregando opções da planilha...</option>
+            </select>
         </div>
 
         <div class="mb-6 w-full">
@@ -199,11 +199,9 @@
             return linhas;
         }
 
-        // --- NOVA FUNÇÃO: PROCESSAR TEXTO COM NEGRITO E QUEBRA POR LARGURA EXATA ---
         function processarTextoMisto(fragmentos, maxLargura, tamanho, fontNormal, fontNegrito) {
             let palavras = [];
             
-            // Separa os fragmentos palavra por palavra preservando os espaços
             fragmentos.forEach(frag => {
                 const parts = frag.text.split(' ');
                 parts.forEach((part, index) => {
@@ -229,7 +227,6 @@
                 
                 const spaceWidth = word.hasSpaceAfter ? fontToUse.widthOfTextAtSize(' ', tamanho) : 0;
 
-                // Se a palavra mais o espaço exceder o limite de 12cm, quebra a linha
                 if (larguraAtual + wordWidth > maxLargura && linhaAtual.length > 0) {
                     linhas.push(linhaAtual);
                     linhaAtual = [word];
@@ -270,7 +267,7 @@
                 // Carrega fontes
                 const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); 
-                const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica); 
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
@@ -341,29 +338,25 @@
                     yPosExtenso -= 22; 
                 });
 
-                // === TEXTO DE CONTRATO (COM VARIÁVEIS EM NEGRITO) ===
-                // Estrutura o texto dividindo o que é negrito e o que não é
+                // === TEXTO DE CONTRATO ===
                 const fragmentosContrato = [
                     { text: "Prezado(a) ", bold: false },
-                    { text: nomeCliente, bold: true }, // Variável em negrito
+                    { text: nomeCliente, bold: true }, 
                     { text: ", apresentamos a proposta oficial para a apresentação da cantora Stefane Albuquerque. O show tem duração de ", bold: false },
-                    { text: tempoShow, bold: true }, // Variável em negrito
+                    { text: tempoShow, bold: true }, 
                     { text: " horas, entregando uma performance de alto padrão para o seu evento. Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento. Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento. A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
                 ];
                 
                 const tamanhoContrato = 15;
                 const xPosContrato = 7.5 * cmParaPt;
                 const limiteLargura = 12 * cmParaPt; 
-                let yPosContrato = 2 * cmParaPt; 
+                
+                // Ajustado para iniciar exatamente a 2 cm do topo da página
+                let yPosContrato = alturaPagina - (2 * cmParaPt); 
+                
                 const espacamentoContrato = 18;
-
-                // Processa o texto com a nova função
                 const linhasContratoProcessadas = processarTextoMisto(fragmentosContrato, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
 
-                // Sobe o eixo Y baseando-se na quantidade de linhas para terminar perfeitamente em 2cm do rodapé
-                yPosContrato = yPosContrato + (linhasContratoProcessadas.length * espacamentoContrato);
-
-                // Desenha as palavras respeitando a variação de fonte
                 linhasContratoProcessadas.forEach(linha => {
                     let currentX = xPosContrato;
                     
@@ -378,16 +371,15 @@
                                 font: fontToUse,
                                 color: corTexto,
                             });
-                            // Avança o X com o tamanho exato da palavra escrita
                             currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
                         }
                         
                         if (word.hasSpaceAfter) {
-                            // Avança o X com o espaço em branco
                             currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
                         }
                     });
                     
+                    // Desce para a próxima linha
                     yPosContrato -= espacamentoContrato; 
                 });
 
