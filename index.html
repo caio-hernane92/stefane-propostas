@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de Propostas - Stefane Albuquerque</title>
+    <!-- Tailwind para estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+        <h1 class="text-2xl font-bold text-center mb-6 text-pink-600">Gerador de Proposta</h1>
+        
+        <div class="mb-4">
+            <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega</label>
+            <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
+                <option value="">Carregando opções da planilha...</option>
+            </select>
+        </div>
+
+        <div class="mb-6">
+            <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$)</label>
+            <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <button id="gerarBtn" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed" disabled>
+            Gerar PDF Idêntico
+        </button>
+
+        <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden"></p>
+    </div>
+
+    <!-- Importando a biblioteca de edição de PDF -->
+    <script type="module">
+        import { PDFDocument, rgb } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
+
+        // ==========================================
+        // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
+        const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
+        // ==========================================
+
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+
+        const selectElement = document.getElementById('tipoSelect');
+        const gerarBtn = document.getElementById('gerarBtn');
+        const statusMsg = document.getElementById('statusMsg');
+
+        let dadosPlanilha = [];
+
+        // 2. Buscar e analisar dados do Google Planilhas
+        async function carregarDadosDoGoogleSheets() {
+            try {
+                const resposta = await fetch(CSV_URL);
+                if (!resposta.ok) throw new Error("Erro ao acessar a planilha.");
+                
+                const textoCsv = await resposta.text();
+                
+                // Conversão de CSV para Array
+                const linhas = textoCsv.split('\n').map(linha => linha.replace(/"/g, ''));
+                
+                for (let i = 1; i < linhas.length; i++) {
+                    if (linhas[i].trim() === '') continue;
+                    const colunas = linhas[i].split(',');
+                    if(colunas.length >= 2) {
+                        dadosPlanilha.push({
+                            entrega: colunas[0].trim(),
+                            tipo: colunas[1].trim()
+                        });
+                    }
+                }
+
+                // Extrair os tipos únicos
+                const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
+                
+                selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
+                tiposUnicos.forEach(tipo => {
+                    const option = document.createElement('option');
+                    option.value = tipo;
+                    option.textContent = tipo;
+                    selectElement.appendChild(option);
+                });
+
+                selectElement.disabled = false;
+                gerarBtn.disabled = false;
+                gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            } catch (erro) {
+                console.error(erro);
+                mostrarStatus('Erro ao carregar a planilha.', 'text-red-500');
+            }
+        }
+
+        // 3. Função auxiliar para quebra de texto (wrap text)
+        // Evita que frases longas cortem para fora da página
+        function quebrarTexto(texto, maxCaracteresPorLinha) {
+            const palavras = texto.split(' ');
+            let linhas = [];
+            let linhaAtual = '';
+
+            palavras.forEach(palavra => {
+                if ((linhaAtual + palavra).length > maxCaracteresPorLinha) {
+                    linhas.push(linhaAtual.trim());
+                    linhaAtual = palavra + ' ';
+                } else {
+                    linhaAtual += palavra + ' ';
+                }
+            });
+            linhas.push(linhaAtual.trim());
+            return linhas;
+        }
+
+        // 4. Lógica de geração do PDF
+        async function gerarPDF() {
+            const tipoSelecionado = selectElement.value;
+            const valorInvestimento = document.getElementById('investimentoInput').value;
+
+            if (!tipoSelecionado || !valorInvestimento) {
+                mostrarStatus('Preencha o tipo de entrega e o valor!', 'text-red-500');
+                return;
+            }
+
+            mostrarStatus('Gerando PDF...', 'text-blue-500');
+
+            try {
+                const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
+
+                // Carrega o PDF Base (template limpo)
+                const urlTemplate = './template_limpo.pdf';
+                const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
+                const pdfDoc = await PDFDocument.load(existingPdfBytes);
+                
+                const pages = pdfDoc.getPages();
+                
+                // No seu PDF original, a página de PROPOSTA é a página de índice 4 (a 5ª página)
+                const propostaPage = pages[4]; 
+
+                // === CONFIGURAÇÕES VISUAIS ===
+                // Cor Branca (rgb(1, 1, 1)). Se quiser preto, use rgb(0,0,0)
+                const corTexto = rgb(1, 1, 1); 
+                
+                // Coordenadas (0,0 é o canto inferior esquerdo)
+                const xPos = 280;    // Posição horizontal (mais para a direita, ajuste se precisar)
+                let yPos = 400;      // Posição vertical inicial para as entregas (do meio para cima)
+                const yPosInvestimento = 180; // Altura do valor (mais abaixo na folha)
+
+                // Desenha as Entregas
+                entregasParaInserir.forEach(item => {
+                    // Quebra a linha se for maior que 45 caracteres
+                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 45);
+                    
+                    linhasDeTexto.forEach(linha => {
+                        propostaPage.drawText(linha, {
+                            x: xPos,
+                            y: yPos,
+                            size: 11,
+                            color: corTexto,
+                        });
+                        yPos -= 16; // Espaço entre linhas
+                    });
+                    yPos -= 8; // Espaço extra entre itens diferentes
+                });
+
+                // Desenha o valor do investimento
+                propostaPage.drawText(`R$ ${valorInvestimento}`, {
+                    x: xPos,
+                    y: yPosInvestimento, 
+                    size: 24,
+                    color: corTexto,
+                });
+
+                // Salva e faz download
+                const pdfBytes = await pdfDoc.save();
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `Midia_Kit_Stefane_${tipoSelecionado.replace(/\s+/g, '_')}.pdf`;
+                link.click();
+
+                mostrarStatus('PDF gerado com sucesso!', 'text-green-500');
+
+            } catch (error) {
+                console.error(error);
+                mostrarStatus('Erro! Verifique se "template_limpo.pdf" existe e tem as páginas necessárias.', 'text-red-500');
+            }
+        }
+
+        function mostrarStatus(texto, corClasse) {
+            statusMsg.textContent = texto;
+            statusMsg.className = `text-center mt-4 text-sm font-semibold block ${corClasse}`;
+        }
+
+        window.onload = carregarDadosDoGoogleSheets;
+        gerarBtn.addEventListener('click', gerarPDF);
+    </script>
+</body>
+</html>
