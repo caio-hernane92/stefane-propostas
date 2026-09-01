@@ -33,7 +33,7 @@
 
     <!-- Importando a biblioteca de edição de PDF -->
     <script type="module">
-        import { PDFDocument, rgb } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
+        import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
 
         // ==========================================
         // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
@@ -48,7 +48,6 @@
 
         let dadosPlanilha = [];
 
-        // Função para quebrar o CSV respeitando aspas (caso haja vírgulas no texto)
         function parseCSVLine(text) {
             const re_value = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
             let a = [];
@@ -58,11 +57,10 @@
                 else if (m3 !== undefined) a.push(m3);
                 return ''; 
             });
-            // Trata aspas duplas escapadas pelo Google Sheets
             return a.map(item => item ? item.replace(/""/g, '"').trim() : "");
         }
 
-        // 2. Buscar e analisar dados do Google Planilhas
+        // Buscar e analisar dados do Google Planilhas
         async function carregarDadosDoGoogleSheets() {
             try {
                 const resposta = await fetch(CSV_URL);
@@ -71,13 +69,11 @@
                 const textoCsv = await resposta.text();
                 const linhas = textoCsv.split('\n');
                 
-                // Iterar pulando o cabeçalho (linha 0)
                 for (let i = 1; i < linhas.length; i++) {
                     if (linhas[i].trim() === '') continue;
                     
                     const colunas = parseCSVLine(linhas[i]);
                     
-                    // Coluna A (índice 0) = Entrega | Coluna B (índice 1) = Tipo
                     if(colunas.length >= 2) {
                         const entregaVal = colunas[0];
                         const tipoVal = colunas[1];
@@ -91,7 +87,6 @@
                     }
                 }
 
-                // Extrair os tipos únicos para o menu
                 const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
                 
                 selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
@@ -102,22 +97,18 @@
                     selectElement.appendChild(option);
                 });
 
-                // Habilita os botões se carregou com sucesso
                 if (tiposUnicos.length > 0) {
                     selectElement.disabled = false;
                     gerarBtn.disabled = false;
                     gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                } else {
-                    mostrarStatus('Nenhum dado encontrado nas colunas A e B da planilha.', 'text-red-500');
                 }
 
             } catch (erro) {
                 console.error(erro);
-                mostrarStatus('Erro ao carregar a planilha. Verifique se o link está público.', 'text-red-500');
+                mostrarStatus('Erro ao carregar a planilha.', 'text-red-500');
             }
         }
 
-        // 3. Função auxiliar para quebra de texto (wrap text)
         function quebrarTexto(texto, maxCaracteresPorLinha) {
             const palavras = texto.split(' ');
             let linhas = [];
@@ -135,7 +126,7 @@
             return linhas;
         }
 
-        // 4. Lógica de geração do PDF
+        // Lógica de geração do PDF
         async function gerarPDF() {
             const tipoSelecionado = selectElement.value;
             const valorInvestimento = document.getElementById('investimentoInput').value;
@@ -150,50 +141,58 @@
             try {
                 const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
 
-                // Carrega o PDF Base (template limpo)
                 const urlTemplate = './template_limpo.pdf';
                 const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
                 const pdfDoc = await PDFDocument.load(existingPdfBytes);
                 
-                const pages = pdfDoc.getPages();
+                // Carrega uma fonte padrão em Negrito para calcular a largura e centralizar
+                const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 
-                // No seu PDF original, a página de PROPOSTA é a página de índice 4 (a 5ª página)
+                const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
 
                 // === CONFIGURAÇÕES VISUAIS ===
-                // Cor Branca (rgb(1, 1, 1)). Se quiser preto, use rgb(0,0,0)
                 const corTexto = rgb(1, 1, 1); 
+                const tamanhoEntregas = 16;     // Fonte maior para as entregas
+                const tamanhoInvestimento = 34; // Fonte maior para o investimento
                 
-                // Coordenadas (0,0 é o canto inferior esquerdo)
-                const xPos = 280;    // Posição horizontal (mais para a direita)
-                let yPos = 400;      // Posição vertical inicial para as entregas (do meio para cima)
-                const yPosInvestimento = 180; // Altura do valor (mais abaixo)
+                // O centro aproximado da caixa da direita da sua arte
+                const centroX = 425; 
+                
+                let yPos = 400; // Posição vertical inicial para as entregas
+                const yPosInvestimento = 160; // Posição vertical do valor
 
-                // Desenha as Entregas
+                // Desenha as Entregas Centralizadas
                 entregasParaInserir.forEach(item => {
-                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 45);
+                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 35);
                     
                     linhasDeTexto.forEach(linha => {
+                        const textWidth = fontNegrito.widthOfTextAtSize(linha, tamanhoEntregas);
+                        
                         propostaPage.drawText(linha, {
-                            x: xPos,
+                            x: centroX - (textWidth / 2), // Calcula a margem correta dinamicamente
                             y: yPos,
-                            size: 11,
+                            size: tamanhoEntregas,
+                            font: fontNegrito,
                             color: corTexto,
                         });
-                        yPos -= 16; 
+                        yPos -= 22; // Espaçamento maior entre as quebras de linha
                     });
-                    yPos -= 8; 
+                    yPos -= 10; // Espaçamento extra entre tópicos diferentes
                 });
 
-                // Desenha o valor do investimento
-                propostaPage.drawText(`R$ ${valorInvestimento}`, {
-                    x: xPos,
+                // Desenha o valor do investimento Centralizado
+                const textoDinheiro = `R$ ${valorInvestimento}`;
+                const larguraDinheiro = fontNegrito.widthOfTextAtSize(textoDinheiro, tamanhoInvestimento);
+                
+                propostaPage.drawText(textoDinheiro, {
+                    x: centroX - (larguraDinheiro / 2),
                     y: yPosInvestimento, 
-                    size: 24,
+                    size: tamanhoInvestimento,
+                    font: fontNegrito,
                     color: corTexto,
                 });
 
-                // Salva e faz download
                 const pdfBytes = await pdfDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 const link = document.createElement('a');
@@ -205,7 +204,7 @@
 
             } catch (error) {
                 console.error(error);
-                mostrarStatus('Erro! Verifique se "template_limpo.pdf" existe e tem as páginas necessárias.', 'text-red-500');
+                mostrarStatus('Erro ao gerar o PDF.', 'text-red-500');
             }
         }
 
@@ -216,7 +215,6 @@
 
         window.onload = carregarDadosDoGoogleSheets;
         gerarBtn.addEventListener('click', gerarPDF);
-        // Teste de atualização com Parse CSV Robusto
     </script>
 </body>
 </html>
