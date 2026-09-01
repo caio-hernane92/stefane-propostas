@@ -8,17 +8,20 @@
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
 
-    <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
+    <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md flex flex-col items-center">
+        <!-- LOGO AQUI: Substitua o 'src' pelo link da sua imagem ou arquivo na mesma pasta -->
+        <img src="https://via.placeholder.com/150x80?text=Sua+Logo+Aqui" alt="Logo" class="mb-4 max-h-20 object-contain">
+        
         <h1 class="text-2xl font-bold text-center mb-6 text-pink-600">Gerador de Proposta</h1>
         
-        <div class="mb-4">
+        <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega</label>
             <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
                 <option value="">Carregando opções da planilha...</option>
             </select>
         </div>
 
-        <div class="mb-6">
+        <div class="mb-6 w-full">
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$)</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
@@ -27,7 +30,7 @@
             Gerar PDF Idêntico
         </button>
 
-        <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden"></p>
+        <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
     </div>
 
     <script type="module">
@@ -45,6 +48,72 @@
         const statusMsg = document.getElementById('statusMsg');
 
         let dadosPlanilha = [];
+
+        // --- FUNÇÃO PARA CONVERTER NÚMERO EM EXTENSO (REAIS) ---
+        function numeroParaExtensoReais(valorRecebido) {
+            let valorStr = valorRecebido.replace(/\./g, '').replace(',', '.');
+            let valorNum = parseFloat(valorStr);
+            if (isNaN(valorNum) || valorNum === 0) return "";
+
+            const inteiros = parseInt(valorNum, 10);
+            const centavos = Math.round((valorNum - inteiros) * 100);
+
+            const unidades = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+            const dezAteDezenove = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+            const dezenas = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+            const centenas = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+
+            function converteTrio(numero) {
+                if (numero === 0) return "";
+                if (numero === 100) return "cem";
+                
+                let result = [];
+                let c = Math.floor(numero / 100);
+                let d = Math.floor((numero % 100) / 10);
+                let u = numero % 10;
+
+                if (c > 0) result.push(centenas[c]);
+                if (d === 1) {
+                    result.push(dezAteDezenove[u]);
+                } else {
+                    if (d > 1) result.push(dezenas[d]);
+                    if (u > 0) result.push(unidades[u]);
+                }
+                return result.join(" e ");
+            }
+
+            let extensoInteiro = "";
+            if (inteiros > 0) {
+                let milhoes = Math.floor(inteiros / 1000000);
+                let milhares = Math.floor((inteiros % 1000000) / 1000);
+                let resto = inteiros % 1000;
+
+                let partes = [];
+                if (milhoes > 0) partes.push(converteTrio(milhoes) + (milhoes === 1 ? " milhão" : " milhões"));
+                // Correção específica para 1000 ser "um mil" em cheques/contratos, ao invés de apenas "mil"
+                if (milhares > 0) partes.push((milhares === 1 ? "um" : converteTrio(milhares)) + " mil");
+                if (resto > 0) partes.push(converteTrio(resto));
+
+                extensoInteiro = partes.join(resto > 0 && resto < 100 ? " e " : " e ").replace(/ e e /g, " e ");
+                
+                // Limpeza de "e" sobrando no início ou final
+                if(extensoInteiro.startsWith(" e ")) extensoInteiro = extensoInteiro.substring(3);
+                extensoInteiro += inteiros === 1 ? " real" : " reais";
+            }
+
+            let extensoCentavos = "";
+            if (centavos > 0) {
+                extensoCentavos = converteTrio(centavos) + (centavos === 1 ? " centavo" : " centavos");
+            }
+
+            let final = "";
+            if (inteiros > 0 && centavos > 0) final = extensoInteiro + " e " + extensoCentavos;
+            else if (inteiros > 0) final = extensoInteiro;
+            else if (centavos > 0) final = extensoCentavos;
+
+            return `(${final})`;
+        }
+
 
         function parseCSVLine(text) {
             const re_value = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
@@ -141,31 +210,26 @@
                 const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
                 const pdfDoc = await PDFDocument.load(existingPdfBytes);
                 
+                // Carrega fontes
                 const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); // Fonte em itálico
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
                 
                 const alturaPagina = propostaPage.getHeight(); 
 
-                // === FATOR DE CONVERSÃO ===
-                // 1 Centímetro = 28.3465 Pontos
                 const cmParaPt = 28.3465;
-
-                // === CONFIGURAÇÕES VISUAIS ===
                 const corTexto = rgb(1, 1, 1); 
                 
                 const xPosEntregas = 9.5 * cmParaPt; 
-                let yPosEntregas = alturaPagina - (15 * cmParaPt); // 16 cm a partir do topo
+                let yPosEntregas = alturaPagina - (15 * cmParaPt); 
 
-                // === LOOP DE ENTREGAS (Agora Responsivo) ===
+                // === LOOP DE ENTREGAS ===
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
-                    // Lógica responsiva: Se tiver mais de 20 caracteres, fonte 19. Senão, fonte 22.
                     const tamanhoEntregas = textoCompleto.length > 20 ? 19 : 22;
-                    
-                    // Ajuste solicitado: Quebrar a linha a cada 30 caracteres
                     const limiteCaracteres = 30;
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
@@ -178,15 +242,14 @@
                             color: corTexto,
                         });
                         
-                        // O espaçamento vertical acompanha o tamanho da fonte para não ficar desproporcional
                         const espacamentoLinha = tamanhoEntregas === 19 ? 22 : 26;
                         yPosEntregas -= espacamentoLinha; 
                     });
                     
-                    yPosEntregas -= 10; // Espaçamento extra entre tópicos diferentes
+                    yPosEntregas -= 10; 
                 });
 
-                // === Configurações do INVESTIMENTO ===
+                // === Configurações do INVESTIMENTO (NÚMERO) ===
                 const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
                 const yPosInvestimento = alturaPagina - (25 * cmParaPt); 
@@ -198,6 +261,20 @@
                     y: yPosInvestimento, 
                     size: tamanhoInvestimento,
                     font: fontNegrito,
+                    color: corTexto,
+                });
+
+                // === Configurações do INVESTIMENTO (TEXTO POR EXTENSO EM ITÁLICO) ===
+                const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
+                const tamanhoExtenso = 25;
+                // Coloca o texto por extenso logo abaixo do número (espaço de 1,2 cm abaixo do número)
+                const yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
+
+                propostaPage.drawText(textoPorExtenso, {
+                    x: xPosInvestimento, // Mantém o X em 9.5 cm
+                    y: yPosExtenso, 
+                    size: tamanhoExtenso,
+                    font: fontItalico, // Utiliza a fonte em itálico carregada
                     color: corTexto,
                 });
 
