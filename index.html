@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
-    <!-- Tailwind para estilização -->
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
@@ -31,17 +30,15 @@
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden"></p>
     </div>
 
-    <!-- Importando a biblioteca de edição de PDF -->
     <script type="module">
+        // Adicionada a importação de StandardFonts para calcular larguras e usar fontes nítidas
         import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
 
         // ==========================================
-        // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
         // ==========================================
 
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
-
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
         const statusMsg = document.getElementById('statusMsg');
@@ -60,7 +57,6 @@
             return a.map(item => item ? item.replace(/""/g, '"').trim() : "");
         }
 
-        // Buscar e analisar dados do Google Planilhas
         async function carregarDadosDoGoogleSheets() {
             try {
                 const resposta = await fetch(CSV_URL);
@@ -101,6 +97,8 @@
                     selectElement.disabled = false;
                     gerarBtn.disabled = false;
                     gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    mostrarStatus('Nenhum dado encontrado nas colunas A e B.', 'text-red-500');
                 }
 
             } catch (erro) {
@@ -126,7 +124,6 @@
             return linhas;
         }
 
-        // Lógica de geração do PDF
         async function gerarPDF() {
             const tipoSelecionado = selectElement.value;
             const valorInvestimento = document.getElementById('investimentoInput').value;
@@ -136,7 +133,7 @@
                 return;
             }
 
-            mostrarStatus('Gerando PDF...', 'text-blue-500');
+            mostrarStatus('Gerando PDF centralizado...', 'text-blue-500');
 
             try {
                 const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
@@ -145,54 +142,60 @@
                 const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
                 const pdfDoc = await PDFDocument.load(existingPdfBytes);
                 
-                // Carrega uma fonte padrão em Negrito para calcular a largura e centralizar
-                const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                // Embutir uma fonte oficial para conseguir calcular o alinhamento central
+                const customFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
 
-                // === CONFIGURAÇÕES VISUAIS ===
-                const corTexto = rgb(1, 1, 1); 
-                const tamanhoEntregas = 16;     // Fonte maior para as entregas
-                const tamanhoInvestimento = 34; // Fonte maior para o investimento
+                // === CONFIGURAÇÕES DE LAYOUT ===
+                const corTexto = rgb(1, 1, 1); // Branco
+                const tamanhoEntrega = 16;     // Fonte muito maior para entregas
+                const tamanhoInvestimento = 34; // Fonte gigante para o valor
                 
-                // O centro aproximado da caixa da direita da sua arte
-                const centroX = 425; 
+                // Posição central estimada do quadro da direita da arte
+                // Se ficar um pouco torto, basta alterar este valor (aumente para mover à direita)
+                const centroXQuadro = 430;  
                 
-                let yPos = 400; // Posição vertical inicial para as entregas
-                const yPosInvestimento = 160; // Posição vertical do valor
+                let yPos = 410; // Altura onde começam as entregas
+                const yPosInvestimento = 180; // Altura do valor do investimento
 
-                // Desenha as Entregas Centralizadas
+                // 1. Desenha as Entregas centralizadas
                 entregasParaInserir.forEach(item => {
-                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 35);
+                    // Limite menor de caracteres por linha já que a fonte está bem maior
+                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 30);
                     
                     linhasDeTexto.forEach(linha => {
-                        const textWidth = fontNegrito.widthOfTextAtSize(linha, tamanhoEntregas);
-                        
+                        // Calcula o tamanho exato da frase para centralizar no eixo X
+                        const larguraDoTexto = customFont.widthOfTextAtSize(linha, tamanhoEntrega);
+                        const posCentralizadaX = centroXQuadro - (larguraDoTexto / 2);
+
                         propostaPage.drawText(linha, {
-                            x: centroX - (textWidth / 2), // Calcula a margem correta dinamicamente
+                            x: posCentralizadaX,
                             y: yPos,
-                            size: tamanhoEntregas,
-                            font: fontNegrito,
+                            size: tamanhoEntrega,
+                            font: customFont,
                             color: corTexto,
                         });
-                        yPos -= 22; // Espaçamento maior entre as quebras de linha
+                        yPos -= 22; // Espaçamento maior entre quebras de linha
                     });
-                    yPos -= 10; // Espaçamento extra entre tópicos diferentes
+                    yPos -= 12; // Espaçamento maior entre itens diferentes
                 });
 
-                // Desenha o valor do investimento Centralizado
-                const textoDinheiro = `R$ ${valorInvestimento}`;
-                const larguraDinheiro = fontNegrito.widthOfTextAtSize(textoDinheiro, tamanhoInvestimento);
-                
-                propostaPage.drawText(textoDinheiro, {
-                    x: centroX - (larguraDinheiro / 2),
-                    y: yPosInvestimento, 
+                // 2. Desenha o valor do investimento centralizado
+                const textoInvestimento = `R$ ${valorInvestimento}`;
+                const larguraInvestimento = customFont.widthOfTextAtSize(textoInvestimento, tamanhoInvestimento);
+                const posCentralizadaInvestimento = centroXQuadro - (larguraInvestimento / 2);
+
+                propostaPage.drawText(textoInvestimento, {
+                    x: posCentralizadaInvestimento,
+                    y: yPosInvestimento,
                     size: tamanhoInvestimento,
-                    font: fontNegrito,
+                    font: customFont,
                     color: corTexto,
                 });
 
+                // Salva e faz download
                 const pdfBytes = await pdfDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 const link = document.createElement('a');
@@ -204,7 +207,7 @@
 
             } catch (error) {
                 console.error(error);
-                mostrarStatus('Erro ao gerar o PDF.', 'text-red-500');
+                mostrarStatus('Erro ao processar PDF.', 'text-red-500');
             }
         }
 
