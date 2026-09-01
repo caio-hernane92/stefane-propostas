@@ -146,7 +146,7 @@
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
                 
-                const alturaPagina = propostaPage.getHeight(); // Pega a altura total da página original
+                const alturaPagina = propostaPage.getHeight(); 
 
                 // === FATOR DE CONVERSÃO ===
                 // 1 Centímetro = 28.3465 Pontos
@@ -155,33 +155,32 @@
                 // === CONFIGURAÇÕES VISUAIS ===
                 const corTexto = rgb(1, 1, 1); 
                 
-                // Configurações das ENTREGAS (Mantidas centralizadas na direita)
-                const tamanhoEntregas = 16;     
-                const centroX = 425; 
-                let yPos = 400; 
+                // === Configurações das ENTREGAS ===
+                const tamanhoEntregas = 40;     
+                const xPosEntregas = 9.5 * cmParaPt; 
+                let yPosEntregas = alturaPagina - (14 * cmParaPt); 
 
                 entregasParaInserir.forEach(item => {
-                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 35);
+                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 20);
                     
                     linhasDeTexto.forEach(linha => {
-                        const textWidth = fontNegrito.widthOfTextAtSize(linha, tamanhoEntregas);
-                        
                         propostaPage.drawText(linha, {
-                            x: centroX - (textWidth / 2),
-                            y: yPos,
+                            x: xPosEntregas,
+                            y: yPosEntregas,
                             size: tamanhoEntregas,
                             font: fontNegrito,
                             color: corTexto,
                         });
-                        yPos -= 22; 
+                        yPosEntregas -= 45; 
                     });
-                    yPos -= 10; 
+                    yPosEntregas -= 15; 
                 });
 
-                // === Configurações do INVESTIMENTO (Com as medidas exatas do usuário) ===
+                // === Configurações do INVESTIMENTO ===
                 const tamanhoInvestimento = 50; 
+                // Ajustado para 9.5 cm no eixo X
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                // Subtraímos da altura da página para que os 23cm sejam contados do TOPO para baixo
+                // Ajustado para 25 cm no eixo Y (a partir do topo)
                 const yPosInvestimento = alturaPagina - (25 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
