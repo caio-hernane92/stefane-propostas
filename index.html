@@ -165,8 +165,8 @@
                     // Lógica responsiva: Se tiver mais de 20 caracteres, fonte 19. Senão, fonte 22.
                     const tamanhoEntregas = textoCompleto.length > 20 ? 19 : 22;
                     
-                    // Ajusta também o limite de quebra de linha de acordo com a fonte
-                    const limiteCaracteres = tamanhoEntregas === 19 ? 55 : 45;
+                    // Ajuste solicitado: Quebrar a linha a cada 30 caracteres
+                    const limiteCaracteres = 30;
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
                     linhasDeTexto.forEach(linha => {
