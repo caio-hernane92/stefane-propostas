@@ -227,8 +227,8 @@
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
-                    // Aumentado em 2 números apenas nas entregas: de 19/22 para 21/24
-                    const tamanhoEntregas = textoCompleto.length > 20 ? 21 : 24;
+                    // Aumentado em +2 números: de 21/24 para 23/26
+                    const tamanhoEntregas = textoCompleto.length > 20 ? 23 : 26;
                     const limiteCaracteres = 30;
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
@@ -241,7 +241,8 @@
                             color: corTexto,
                         });
                         
-                        const espacamentoLinha = tamanhoEntregas === 21 ? 24 : 28;
+                        // Ajuste proporcional do espaçamento para a nova fonte
+                        const espacamentoLinha = tamanhoEntregas === 23 ? 26 : 30;
                         yPosEntregas -= espacamentoLinha; 
                     });
                     
@@ -249,9 +250,12 @@
                 });
 
                 // === Configurações do INVESTIMENTO (NÚMERO) ===
-                const tamanhoInvestimento = 50; // Retornado ao tamanho original
+                const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                const yPosInvestimento = alturaPagina - (25 * cmParaPt); 
+                
+                // Ajustado Y em -1 cm (matematicamente, desceu 1 cm a partir do topo)
+                // Anteriormente era 25 cm, agora é 26 cm do topo
+                const yPosInvestimento = alturaPagina - (26 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
                 
@@ -265,11 +269,10 @@
 
                 // === Configurações do INVESTIMENTO (TEXTO POR EXTENSO EM ITÁLICO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                const tamanhoExtenso = 20; // Retornado ao tamanho original
+                const tamanhoExtenso = 20; 
                 const xPosExtenso = 8 * cmParaPt; 
                 let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
                 
-                // Quebra o texto por extenso se for maior que 37 caracteres
                 const linhasExtenso = quebrarTexto(textoPorExtenso, 37);
 
                 linhasExtenso.forEach(linha => {
@@ -280,7 +283,7 @@
                         font: fontItalico, 
                         color: corTexto,
                     });
-                    yPosExtenso -= 22; // Espaçamento original
+                    yPosExtenso -= 22; 
                 });
 
                 // Salva e faz download
