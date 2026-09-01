@@ -279,6 +279,7 @@
                 const propostaPage = pages[4]; 
                 
                 const alturaPagina = propostaPage.getHeight(); 
+                const larguraPagina = propostaPage.getWidth();
 
                 const cmParaPt = 28.3465;
                 const corTexto = rgb(1, 1, 1); 
@@ -345,9 +346,7 @@
                 });
 
                 // === TEXTO DE CONTRATO (COM QUEBRAS DE PARÁGRAFO) ===
-                // Array de parágrafos. Cada parágrafo é um array de fragmentos.
                 const paragrafosContrato = [
-                    // Parágrafo 1
                     [
                         { text: "Prezado(a) ", bold: false },
                         { text: nomeCliente, bold: true }, 
@@ -358,21 +357,17 @@
                         { text: " horas", bold: true }, 
                         { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
                     ],
-                    // Parágrafo 2
                     [
                         { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento.", bold: false }
                     ],
-                    // Parágrafo 3
                     [
                         { text: "Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento.", bold: false }
                     ],
-                    // Parágrafo 4
                     [
                         { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
                     ]
                 ];
                 
-                // Adiciona a observação como o último parágrafo, caso seja preenchida
                 if (observacao) {
                     paragrafosContrato.push([
                         { text: "Obs.: ", bold: true },
@@ -380,16 +375,18 @@
                     ]);
                 }
 
-                const tamanhoContrato = 13; 
+                // Tamanho diminuído em 1 ponto (de 13 para 12)
+                const tamanhoContrato = 12; 
                 const xPosContrato = 7.5 * cmParaPt;
-                const limiteLargura = 12 * cmParaPt; 
+                
+                // Largura ajustada para 12.5 cm
+                const limiteLargura = 12.5 * cmParaPt; 
                 
                 let yPosContrato = alturaPagina - (2 * cmParaPt); 
                 
-                const espacamentoContrato = 16;
-                const espacamentoParagrafo = 8; // Espaço extra para dar um respiro entre os parágrafos
+                const espacamentoContrato = 15; 
+                const espacamentoParagrafo = 8; 
 
-                // Processa e desenha cada parágrafo
                 paragrafosContrato.forEach(paragrafo => {
                     const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
 
@@ -418,13 +415,12 @@
                         yPosContrato -= espacamentoContrato; 
                     });
                     
-                    // Aplica a margem inferior para o próximo parágrafo
                     yPosContrato -= espacamentoParagrafo; 
                 });
 
                 // === VALIDADE DA PROPOSTA (CALCULADA: HOJE + 20 DIAS) ===
                 const dataHoje = new Date();
-                dataHoje.setDate(dataHoje.getDate() + 20); // Adiciona 20 dias
+                dataHoje.setDate(dataHoje.getDate() + 20);
                 
                 const dia = String(dataHoje.getDate()).padStart(2, '0');
                 const mes = String(dataHoje.getMonth() + 1).padStart(2, '0');
@@ -433,14 +429,21 @@
                 
                 const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
                 
-                // Ajustado para 0,5 cm a partir da base (fundo) da página
+                // Diminui o tamanho da fonte em 2 (12 - 2 = 10)
+                const tamanhoValidade = tamanhoContrato - 2; 
                 const yPosValidade = 0.5 * cmParaPt; 
+                
+                // Calcula a largura do texto para alinhar perfeitamente à direita
+                const larguraTextoValidade = fontItalico.widthOfTextAtSize(textoValidade, tamanhoValidade);
+                
+                // Posição X calculada para finalizar a exatos 0.5 cm da borda direita da folha
+                const xPosValidade = larguraPagina - (0.5 * cmParaPt) - larguraTextoValidade;
 
                 propostaPage.drawText(textoValidade, {
-                    x: xPosContrato, 
+                    x: xPosValidade, 
                     y: yPosValidade, 
-                    size: tamanhoContrato, 
-                    font: fontNormal,
+                    size: tamanhoValidade, 
+                    font: fontItalico, // Fonte em itálico
                     color: corTexto,
                 });
 
