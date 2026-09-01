@@ -31,9 +31,14 @@
             </select>
         </div>
 
-        <div class="mb-6 w-full">
+        <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$)</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-6 w-full">
+            <label class="block text-gray-700 font-bold mb-2">Observação (Opcional)</label>
+            <input type="text" id="observacaoInput" maxlength="80" placeholder="Máximo de 80 caracteres" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <button id="gerarBtn" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed" disabled>
@@ -249,9 +254,10 @@
             const nomeCliente = document.getElementById('nomeClienteInput').value;
             const tempoShow = document.getElementById('tempoShowInput').value;
             const valorInvestimento = document.getElementById('investimentoInput').value;
+            const observacao = document.getElementById('observacaoInput').value.trim();
 
             if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
-                mostrarStatus('Preencha todos os campos!', 'text-red-500');
+                mostrarStatus('Preencha os campos obrigatórios!', 'text-red-500');
                 return;
             }
 
@@ -338,23 +344,33 @@
                     yPosExtenso -= 22; 
                 });
 
-                // === TEXTO DE CONTRATO ===
+                // === TEXTO DE CONTRATO (AJUSTADO NEGRITOS E TAMANHO) ===
                 const fragmentosContrato = [
                     { text: "Prezado(a) ", bold: false },
                     { text: nomeCliente, bold: true }, 
-                    { text: ", apresentamos a proposta oficial para a apresentação da cantora Stefane Albuquerque. O show tem duração de ", bold: false },
+                    { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
+                    { text: "Stefane Albuquerque", bold: true }, // Adicionado em negrito
+                    { text: ". O show tem duração de ", bold: false },
                     { text: tempoShow, bold: true }, 
-                    { text: " horas, entregando uma performance de alto padrão para o seu evento. Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento. Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento. A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
+                    { text: " horas", bold: true }, // Adicionado em negrito
+                    { text: ", entregando uma performance de alto padrão para o seu evento. Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento. Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento. A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
                 ];
                 
-                const tamanhoContrato = 15;
+                // Se a observação for preenchida, é concatenada com formatação normal
+                if (observacao) {
+                    fragmentosContrato.push({ text: " " + observacao, bold: false });
+                }
+
+                // Tamanho reduzido de 15 para 13
+                const tamanhoContrato = 13; 
                 const xPosContrato = 7.5 * cmParaPt;
                 const limiteLargura = 12 * cmParaPt; 
                 
-                // Ajustado para iniciar exatamente a 2 cm do topo da página
                 let yPosContrato = alturaPagina - (2 * cmParaPt); 
                 
-                const espacamentoContrato = 18;
+                // O espaçamento das linhas de texto também foi ligeiramente reduzido 
+                // para acompanhar a diminuição da fonte (de 18 para 16)
+                const espacamentoContrato = 16;
                 const linhasContratoProcessadas = processarTextoMisto(fragmentosContrato, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
 
                 linhasContratoProcessadas.forEach(linha => {
@@ -379,8 +395,29 @@
                         }
                     });
                     
-                    // Desce para a próxima linha
                     yPosContrato -= espacamentoContrato; 
+                });
+
+                // === VALIDADE DA PROPOSTA (CALCULADA: HOJE + 20 DIAS) ===
+                const dataHoje = new Date();
+                dataHoje.setDate(dataHoje.getDate() + 20); // Adiciona 20 dias
+                
+                const dia = String(dataHoje.getDate()).padStart(2, '0');
+                const mes = String(dataHoje.getMonth() + 1).padStart(2, '0');
+                const ano = dataHoje.getFullYear();
+                const validadeFormatada = `${dia}/${mes}/${ano}`;
+                
+                const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
+                
+                // O eixo Y começa na base (0), então "1.5 * cmParaPt" é exatamente 1.5cm a partir do fundo da página
+                const yPosValidade = 1.5 * cmParaPt; 
+
+                propostaPage.drawText(textoValidade, {
+                    x: xPosContrato, // Mesma posição X do contrato (7.5 cm)
+                    y: yPosValidade, 
+                    size: tamanhoContrato, // Usa a mesma fonte 13
+                    font: fontNormal,
+                    color: corTexto,
                 });
 
                 // Salva e faz download
