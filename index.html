@@ -27,7 +27,7 @@
         </div>
 
         <button id="gerarBtn" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed" disabled>
-            Gerar PDF Idêntico
+            Gerar PDF
         </button>
 
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
@@ -90,13 +90,11 @@
 
                 let partes = [];
                 if (milhoes > 0) partes.push(converteTrio(milhoes) + (milhoes === 1 ? " milhão" : " milhões"));
-                // Correção específica para 1000 ser "um mil" em cheques/contratos, ao invés de apenas "mil"
                 if (milhares > 0) partes.push((milhares === 1 ? "um" : converteTrio(milhares)) + " mil");
                 if (resto > 0) partes.push(converteTrio(resto));
 
                 extensoInteiro = partes.join(resto > 0 && resto < 100 ? " e " : " e ").replace(/ e e /g, " e ");
                 
-                // Limpeza de "e" sobrando no início ou final
                 if(extensoInteiro.startsWith(" e ")) extensoInteiro = extensoInteiro.substring(3);
                 extensoInteiro += inteiros === 1 ? " real" : " reais";
             }
@@ -212,7 +210,7 @@
                 
                 // Carrega fontes
                 const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-                const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); // Fonte em itálico
+                const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); 
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
@@ -229,7 +227,8 @@
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
-                    const tamanhoEntregas = textoCompleto.length > 20 ? 19 : 22;
+                    // Aumentado em 2 números apenas nas entregas: de 19/22 para 21/24
+                    const tamanhoEntregas = textoCompleto.length > 20 ? 21 : 24;
                     const limiteCaracteres = 30;
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
@@ -242,7 +241,7 @@
                             color: corTexto,
                         });
                         
-                        const espacamentoLinha = tamanhoEntregas === 19 ? 22 : 26;
+                        const espacamentoLinha = tamanhoEntregas === 21 ? 24 : 28;
                         yPosEntregas -= espacamentoLinha; 
                     });
                     
@@ -250,7 +249,7 @@
                 });
 
                 // === Configurações do INVESTIMENTO (NÚMERO) ===
-                const tamanhoInvestimento = 50; 
+                const tamanhoInvestimento = 50; // Retornado ao tamanho original
                 const xPosInvestimento = 9.5 * cmParaPt; 
                 const yPosInvestimento = alturaPagina - (25 * cmParaPt); 
                 
@@ -266,16 +265,22 @@
 
                 // === Configurações do INVESTIMENTO (TEXTO POR EXTENSO EM ITÁLICO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                const tamanhoExtenso = 20; // Ajustado para 20
-                const xPosExtenso = 8 * cmParaPt; // Ajustado para 8 cm
-                const yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
+                const tamanhoExtenso = 20; // Retornado ao tamanho original
+                const xPosExtenso = 8 * cmParaPt; 
+                let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
+                
+                // Quebra o texto por extenso se for maior que 37 caracteres
+                const linhasExtenso = quebrarTexto(textoPorExtenso, 37);
 
-                propostaPage.drawText(textoPorExtenso, {
-                    x: xPosExtenso, 
-                    y: yPosExtenso, 
-                    size: tamanhoExtenso,
-                    font: fontItalico, 
-                    color: corTexto,
+                linhasExtenso.forEach(linha => {
+                    propostaPage.drawText(linha, {
+                        x: xPosExtenso, 
+                        y: yPosExtenso, 
+                        size: tamanhoExtenso,
+                        font: fontItalico, 
+                        color: corTexto,
+                    });
+                    yPosExtenso -= 22; // Espaçamento original
                 });
 
                 // Salva e faz download
