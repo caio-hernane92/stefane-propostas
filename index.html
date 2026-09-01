@@ -344,58 +344,82 @@
                     yPosExtenso -= 22; 
                 });
 
-                // === TEXTO DE CONTRATO (AJUSTADO NEGRITOS E TAMANHO) ===
-                const fragmentosContrato = [
-                    { text: "Prezado(a) ", bold: false },
-                    { text: nomeCliente, bold: true }, 
-                    { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
-                    { text: "Stefane Albuquerque", bold: true }, // Adicionado em negrito
-                    { text: ". O show tem duração de ", bold: false },
-                    { text: tempoShow, bold: true }, 
-                    { text: " horas", bold: true }, // Adicionado em negrito
-                    { text: ", entregando uma performance de alto padrão para o seu evento. Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento. Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento. A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
+                // === TEXTO DE CONTRATO (COM QUEBRAS DE PARÁGRAFO) ===
+                // Array de parágrafos. Cada parágrafo é um array de fragmentos.
+                const paragrafosContrato = [
+                    // Parágrafo 1
+                    [
+                        { text: "Prezado(a) ", bold: false },
+                        { text: nomeCliente, bold: true }, 
+                        { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
+                        { text: "Stefane Albuquerque", bold: true }, 
+                        { text: ". O show tem duração de ", bold: false },
+                        { text: tempoShow, bold: true }, 
+                        { text: " horas", bold: true }, 
+                        { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
+                    ],
+                    // Parágrafo 2
+                    [
+                        { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento.", bold: false }
+                    ],
+                    // Parágrafo 3
+                    [
+                        { text: "Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento.", bold: false }
+                    ],
+                    // Parágrafo 4
+                    [
+                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
+                    ]
                 ];
                 
-                // Se a observação for preenchida, é concatenada com formatação normal
+                // Adiciona a observação como o último parágrafo, caso seja preenchida
                 if (observacao) {
-                    fragmentosContrato.push({ text: " " + observacao, bold: false });
+                    paragrafosContrato.push([
+                        { text: "Obs.: ", bold: true },
+                        { text: observacao, bold: false }
+                    ]);
                 }
 
-                // Tamanho reduzido de 15 para 13
                 const tamanhoContrato = 13; 
                 const xPosContrato = 7.5 * cmParaPt;
                 const limiteLargura = 12 * cmParaPt; 
                 
                 let yPosContrato = alturaPagina - (2 * cmParaPt); 
                 
-                // O espaçamento das linhas de texto também foi ligeiramente reduzido 
-                // para acompanhar a diminuição da fonte (de 18 para 16)
                 const espacamentoContrato = 16;
-                const linhasContratoProcessadas = processarTextoMisto(fragmentosContrato, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
+                const espacamentoParagrafo = 8; // Espaço extra para dar um respiro entre os parágrafos
 
-                linhasContratoProcessadas.forEach(linha => {
-                    let currentX = xPosContrato;
-                    
-                    linha.forEach(word => {
-                        const fontToUse = word.bold ? fontNegrito : fontNormal;
+                // Processa e desenha cada parágrafo
+                paragrafosContrato.forEach(paragrafo => {
+                    const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
+
+                    linhasDoParagrafo.forEach(linha => {
+                        let currentX = xPosContrato;
                         
-                        if (word.text.length > 0) {
-                            propostaPage.drawText(word.text, {
-                                x: currentX,
-                                y: yPosContrato,
-                                size: tamanhoContrato,
-                                font: fontToUse,
-                                color: corTexto,
-                            });
-                            currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
-                        }
+                        linha.forEach(word => {
+                            const fontToUse = word.bold ? fontNegrito : fontNormal;
+                            
+                            if (word.text.length > 0) {
+                                propostaPage.drawText(word.text, {
+                                    x: currentX,
+                                    y: yPosContrato,
+                                    size: tamanhoContrato,
+                                    font: fontToUse,
+                                    color: corTexto,
+                                });
+                                currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
+                            }
+                            
+                            if (word.hasSpaceAfter) {
+                                currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
+                            }
+                        });
                         
-                        if (word.hasSpaceAfter) {
-                            currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
-                        }
+                        yPosContrato -= espacamentoContrato; 
                     });
                     
-                    yPosContrato -= espacamentoContrato; 
+                    // Aplica a margem inferior para o próximo parágrafo
+                    yPosContrato -= espacamentoParagrafo; 
                 });
 
                 // === VALIDADE DA PROPOSTA (CALCULADA: HOJE + 20 DIAS) ===
@@ -409,13 +433,13 @@
                 
                 const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
                 
-                // O eixo Y começa na base (0), então "1.5 * cmParaPt" é exatamente 1.5cm a partir do fundo da página
-                const yPosValidade = 1.5 * cmParaPt; 
+                // Ajustado para 0,5 cm a partir da base (fundo) da página
+                const yPosValidade = 0.5 * cmParaPt; 
 
                 propostaPage.drawText(textoValidade, {
-                    x: xPosContrato, // Mesma posição X do contrato (7.5 cm)
+                    x: xPosContrato, 
                     y: yPosValidade, 
-                    size: tamanhoContrato, // Usa a mesma fonte 13
+                    size: tamanhoContrato, 
                     font: fontNormal,
                     color: corTexto,
                 });
