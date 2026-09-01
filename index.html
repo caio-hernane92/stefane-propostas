@@ -48,6 +48,20 @@
 
         let dadosPlanilha = [];
 
+        // Função para quebrar o CSV respeitando aspas (caso haja vírgulas no texto)
+        function parseCSVLine(text) {
+            const re_value = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
+            let a = [];
+            text.replace(re_value, function(m0, m1, m2, m3) {
+                if (m1 !== undefined) a.push(m1.replace(/\\'/g, "'"));
+                else if (m2 !== undefined) a.push(m2.replace(/\\"/g, '"'));
+                else if (m3 !== undefined) a.push(m3);
+                return ''; 
+            });
+            // Trata aspas duplas escapadas pelo Google Sheets
+            return a.map(item => item ? item.replace(/""/g, '"').trim() : "");
+        }
+
         // 2. Buscar e analisar dados do Google Planilhas
         async function carregarDadosDoGoogleSheets() {
             try {
@@ -55,22 +69,29 @@
                 if (!resposta.ok) throw new Error("Erro ao acessar a planilha.");
                 
                 const textoCsv = await resposta.text();
+                const linhas = textoCsv.split('\n');
                 
-                // Conversão de CSV para Array
-                const linhas = textoCsv.split('\n').map(linha => linha.replace(/"/g, ''));
-                
+                // Iterar pulando o cabeçalho (linha 0)
                 for (let i = 1; i < linhas.length; i++) {
                     if (linhas[i].trim() === '') continue;
-                    const colunas = linhas[i].split(',');
+                    
+                    const colunas = parseCSVLine(linhas[i]);
+                    
+                    // Coluna A (índice 0) = Entrega | Coluna B (índice 1) = Tipo
                     if(colunas.length >= 2) {
-                        dadosPlanilha.push({
-                            entrega: colunas[0].trim(),
-                            tipo: colunas[1].trim()
-                        });
+                        const entregaVal = colunas[0];
+                        const tipoVal = colunas[1];
+                        
+                        if(tipoVal && entregaVal) {
+                            dadosPlanilha.push({
+                                entrega: entregaVal,
+                                tipo: tipoVal
+                            });
+                        }
                     }
                 }
 
-                // Extrair os tipos únicos
+                // Extrair os tipos únicos para o menu
                 const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
                 
                 selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
@@ -81,18 +102,22 @@
                     selectElement.appendChild(option);
                 });
 
-                selectElement.disabled = false;
-                gerarBtn.disabled = false;
-                gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                // Habilita os botões se carregou com sucesso
+                if (tiposUnicos.length > 0) {
+                    selectElement.disabled = false;
+                    gerarBtn.disabled = false;
+                    gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    mostrarStatus('Nenhum dado encontrado nas colunas A e B da planilha.', 'text-red-500');
+                }
 
             } catch (erro) {
                 console.error(erro);
-                mostrarStatus('Erro ao carregar a planilha.', 'text-red-500');
+                mostrarStatus('Erro ao carregar a planilha. Verifique se o link está público.', 'text-red-500');
             }
         }
 
         // 3. Função auxiliar para quebra de texto (wrap text)
-        // Evita que frases longas cortem para fora da página
         function quebrarTexto(texto, maxCaracteresPorLinha) {
             const palavras = texto.split(' ');
             let linhas = [];
@@ -140,13 +165,12 @@
                 const corTexto = rgb(1, 1, 1); 
                 
                 // Coordenadas (0,0 é o canto inferior esquerdo)
-                const xPos = 280;    // Posição horizontal (mais para a direita, ajuste se precisar)
+                const xPos = 280;    // Posição horizontal (mais para a direita)
                 let yPos = 400;      // Posição vertical inicial para as entregas (do meio para cima)
-                const yPosInvestimento = 180; // Altura do valor (mais abaixo na folha)
+                const yPosInvestimento = 180; // Altura do valor (mais abaixo)
 
                 // Desenha as Entregas
                 entregasParaInserir.forEach(item => {
-                    // Quebra a linha se for maior que 45 caracteres
                     const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 45);
                     
                     linhasDeTexto.forEach(linha => {
@@ -156,9 +180,9 @@
                             size: 11,
                             color: corTexto,
                         });
-                        yPos -= 16; // Espaço entre linhas
+                        yPos -= 16; 
                     });
-                    yPos -= 8; // Espaço extra entre itens diferentes
+                    yPos -= 8; 
                 });
 
                 // Desenha o valor do investimento
@@ -192,7 +216,7 @@
 
         window.onload = carregarDadosDoGoogleSheets;
         gerarBtn.addEventListener('click', gerarPDF);
-        // teste de atualizaçao ferramenta as 11:55
+        // Teste de atualização com Parse CSV Robusto
     </script>
 </body>
 </html>
