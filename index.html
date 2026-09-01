@@ -31,14 +31,15 @@
     </div>
 
     <script type="module">
-        // Adicionada a importação de StandardFonts para calcular larguras e usar fontes nítidas
         import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
 
         // ==========================================
+        // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
         // ==========================================
 
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
         const statusMsg = document.getElementById('statusMsg');
@@ -97,8 +98,6 @@
                     selectElement.disabled = false;
                     gerarBtn.disabled = false;
                     gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                } else {
-                    mostrarStatus('Nenhum dado encontrado nas colunas A e B.', 'text-red-500');
                 }
 
             } catch (erro) {
@@ -133,7 +132,7 @@
                 return;
             }
 
-            mostrarStatus('Gerando PDF centralizado...', 'text-blue-500');
+            mostrarStatus('Gerando PDF...', 'text-blue-500');
 
             try {
                 const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
@@ -142,56 +141,56 @@
                 const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
                 const pdfDoc = await PDFDocument.load(existingPdfBytes);
                 
-                // Embutir uma fonte oficial para conseguir calcular o alinhamento central
-                const customFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
-
-                // === CONFIGURAÇÕES DE LAYOUT ===
-                const corTexto = rgb(1, 1, 1); // Branco
-                const tamanhoEntrega = 16;     // Fonte muito maior para entregas
-                const tamanhoInvestimento = 34; // Fonte gigante para o valor
                 
-                // Posição central estimada do quadro da direita da arte
-                // Se ficar um pouco torto, basta alterar este valor (aumente para mover à direita)
-                const centroXQuadro = 430;  
-                
-                let yPos = 410; // Altura onde começam as entregas
-                const yPosInvestimento = 180; // Altura do valor do investimento
+                const alturaPagina = propostaPage.getHeight(); // Pega a altura total da página original
 
-                // 1. Desenha as Entregas centralizadas
+                // === FATOR DE CONVERSÃO ===
+                // 1 Centímetro = 28.3465 Pontos
+                const cmParaPt = 28.3465;
+
+                // === CONFIGURAÇÕES VISUAIS ===
+                const corTexto = rgb(1, 1, 1); 
+                
+                // Configurações das ENTREGAS (Mantidas centralizadas na direita)
+                const tamanhoEntregas = 16;     
+                const centroX = 425; 
+                let yPos = 400; 
+
                 entregasParaInserir.forEach(item => {
-                    // Limite menor de caracteres por linha já que a fonte está bem maior
-                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 30);
+                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 35);
                     
                     linhasDeTexto.forEach(linha => {
-                        // Calcula o tamanho exato da frase para centralizar no eixo X
-                        const larguraDoTexto = customFont.widthOfTextAtSize(linha, tamanhoEntrega);
-                        const posCentralizadaX = centroXQuadro - (larguraDoTexto / 2);
-
+                        const textWidth = fontNegrito.widthOfTextAtSize(linha, tamanhoEntregas);
+                        
                         propostaPage.drawText(linha, {
-                            x: posCentralizadaX,
+                            x: centroX - (textWidth / 2),
                             y: yPos,
-                            size: tamanhoEntrega,
-                            font: customFont,
+                            size: tamanhoEntregas,
+                            font: fontNegrito,
                             color: corTexto,
                         });
-                        yPos -= 22; // Espaçamento maior entre quebras de linha
+                        yPos -= 22; 
                     });
-                    yPos -= 12; // Espaçamento maior entre itens diferentes
+                    yPos -= 10; 
                 });
 
-                // 2. Desenha o valor do investimento centralizado
-                const textoInvestimento = `R$ ${valorInvestimento}`;
-                const larguraInvestimento = customFont.widthOfTextAtSize(textoInvestimento, tamanhoInvestimento);
-                const posCentralizadaInvestimento = centroXQuadro - (larguraInvestimento / 2);
-
-                propostaPage.drawText(textoInvestimento, {
-                    x: posCentralizadaInvestimento,
-                    y: yPosInvestimento,
+                // === Configurações do INVESTIMENTO (Com as medidas exatas do usuário) ===
+                const tamanhoInvestimento = 50; 
+                const xPosInvestimento = 7.84 * cmParaPt; 
+                // Subtraímos da altura da página para que os 23cm sejam contados do TOPO para baixo
+                const yPosInvestimento = alturaPagina - (23 * cmParaPt); 
+                
+                const textoDinheiro = `R$ ${valorInvestimento}`;
+                
+                propostaPage.drawText(textoDinheiro, {
+                    x: xPosInvestimento,
+                    y: yPosInvestimento, 
                     size: tamanhoInvestimento,
-                    font: customFont,
+                    font: fontNegrito,
                     color: corTexto,
                 });
 
@@ -207,7 +206,7 @@
 
             } catch (error) {
                 console.error(error);
-                mostrarStatus('Erro ao processar PDF.', 'text-red-500');
+                mostrarStatus('Erro ao gerar o PDF.', 'text-red-500');
             }
         }
 
