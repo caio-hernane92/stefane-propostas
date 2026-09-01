@@ -155,13 +155,19 @@
                 // === CONFIGURAÇÕES VISUAIS ===
                 const corTexto = rgb(1, 1, 1); 
                 
-                // === Configurações das ENTREGAS ===
-                const tamanhoEntregas = 25;     
                 const xPosEntregas = 9.5 * cmParaPt; 
-                let yPosEntregas = alturaPagina - (16 * cmParaPt); 
+                let yPosEntregas = alturaPagina - (16 * cmParaPt); // 16 cm a partir do topo
 
+                // === LOOP DE ENTREGAS (Agora Responsivo) ===
                 entregasParaInserir.forEach(item => {
-                    const linhasDeTexto = quebrarTexto(`• ${item.entrega}`, 20);
+                    const textoCompleto = `• ${item.entrega}`;
+                    
+                    // Lógica responsiva: Se tiver mais de 20 caracteres, fonte 19. Senão, fonte 22.
+                    const tamanhoEntregas = textoCompleto.length > 20 ? 19 : 22;
+                    
+                    // Ajusta também o limite de quebra de linha de acordo com a fonte
+                    const limiteCaracteres = tamanhoEntregas === 19 ? 55 : 45;
+                    const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
                     linhasDeTexto.forEach(linha => {
                         propostaPage.drawText(linha, {
@@ -171,16 +177,18 @@
                             font: fontNegrito,
                             color: corTexto,
                         });
-                        yPosEntregas -= 45; 
+                        
+                        // O espaçamento vertical acompanha o tamanho da fonte para não ficar desproporcional
+                        const espacamentoLinha = tamanhoEntregas === 19 ? 22 : 26;
+                        yPosEntregas -= espacamentoLinha; 
                     });
-                    yPosEntregas -= 15; 
+                    
+                    yPosEntregas -= 10; // Espaçamento extra entre tópicos diferentes
                 });
 
                 // === Configurações do INVESTIMENTO ===
                 const tamanhoInvestimento = 50; 
-                // Ajustado para 9.5 cm no eixo X
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                // Ajustado para 25 cm no eixo Y (a partir do topo)
                 const yPosInvestimento = alturaPagina - (25 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
