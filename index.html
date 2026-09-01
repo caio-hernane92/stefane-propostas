@@ -21,6 +21,16 @@
             </select>
         </div>
 
+        <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-2">Nome do Cliente</label>
+            <input type="text" id="nomeClienteInput" placeholder="Ex: João da Silva" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-2">Tempo de Show (Horas)</label>
+            <input type="text" id="tempoShowInput" placeholder="Ex: 2" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
         <div class="mb-6 w-full">
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$)</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
@@ -112,7 +122,6 @@
             return `(${final})`;
         }
 
-
         function parseCSVLine(text) {
             const re_value = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
             let a = [];
@@ -190,12 +199,62 @@
             return linhas;
         }
 
+        // --- NOVA FUNÇÃO: PROCESSAR TEXTO COM NEGRITO E QUEBRA POR LARGURA EXATA ---
+        function processarTextoMisto(fragmentos, maxLargura, tamanho, fontNormal, fontNegrito) {
+            let palavras = [];
+            
+            // Separa os fragmentos palavra por palavra preservando os espaços
+            fragmentos.forEach(frag => {
+                const parts = frag.text.split(' ');
+                parts.forEach((part, index) => {
+                    palavras.push({
+                        text: part,
+                        bold: frag.bold,
+                        hasSpaceAfter: index < parts.length - 1
+                    });
+                });
+            });
+
+            let linhas = [];
+            let linhaAtual = [];
+            let larguraAtual = 0;
+
+            palavras.forEach(word => {
+                const fontToUse = word.bold ? fontNegrito : fontNormal;
+                let wordWidth = 0;
+                
+                if (word.text.length > 0) {
+                    wordWidth = fontToUse.widthOfTextAtSize(word.text, tamanho);
+                }
+                
+                const spaceWidth = word.hasSpaceAfter ? fontToUse.widthOfTextAtSize(' ', tamanho) : 0;
+
+                // Se a palavra mais o espaço exceder o limite de 12cm, quebra a linha
+                if (larguraAtual + wordWidth > maxLargura && linhaAtual.length > 0) {
+                    linhas.push(linhaAtual);
+                    linhaAtual = [word];
+                    larguraAtual = wordWidth + spaceWidth;
+                } else {
+                    linhaAtual.push(word);
+                    larguraAtual += (wordWidth + spaceWidth);
+                }
+            });
+
+            if (linhaAtual.length > 0) {
+                linhas.push(linhaAtual);
+            }
+            
+            return linhas;
+        }
+
         async function gerarPDF() {
             const tipoSelecionado = selectElement.value;
+            const nomeCliente = document.getElementById('nomeClienteInput').value;
+            const tempoShow = document.getElementById('tempoShowInput').value;
             const valorInvestimento = document.getElementById('investimentoInput').value;
 
-            if (!tipoSelecionado || !valorInvestimento) {
-                mostrarStatus('Preencha o tipo de entrega e o valor!', 'text-red-500');
+            if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
+                mostrarStatus('Preencha todos os campos!', 'text-red-500');
                 return;
             }
 
@@ -211,6 +270,7 @@
                 // Carrega fontes
                 const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); 
+                const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica);
                 
                 const pages = pdfDoc.getPages();
                 const propostaPage = pages[4]; 
@@ -220,10 +280,10 @@
                 const cmParaPt = 28.3465;
                 const corTexto = rgb(1, 1, 1); 
                 
+                // === ENTREGAS ===
                 const xPosEntregas = 9.5 * cmParaPt; 
                 let yPosEntregas = alturaPagina - (15 * cmParaPt); 
 
-                // === LOOP DE ENTREGAS ===
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
@@ -247,12 +307,9 @@
                     yPosEntregas -= 10; 
                 });
 
-                // === Configurações do INVESTIMENTO (NÚMERO) ===
+                // === INVESTIMENTO (NÚMERO) ===
                 const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                
-                // Ajustado Y para subir 2,5 cm
-                // De 26 cm, foi reduzido para 23.5 cm a partir do topo
                 const yPosInvestimento = alturaPagina - (23.5 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
@@ -265,12 +322,10 @@
                     color: corTexto,
                 });
 
-                // === Configurações do INVESTIMENTO (TEXTO POR EXTENSO EM ITÁLICO) ===
+                // === INVESTIMENTO (TEXTO POR EXTENSO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
                 const tamanhoExtenso = 20; 
                 const xPosExtenso = 8 * cmParaPt; 
-                
-                // Posicionado automaticamente 1,2 cm abaixo do número, que também subiu 2,5 cm
                 let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
                 
                 const linhasExtenso = quebrarTexto(textoPorExtenso, 37);
@@ -286,6 +341,56 @@
                     yPosExtenso -= 22; 
                 });
 
+                // === TEXTO DE CONTRATO (COM VARIÁVEIS EM NEGRITO) ===
+                // Estrutura o texto dividindo o que é negrito e o que não é
+                const fragmentosContrato = [
+                    { text: "Prezado(a) ", bold: false },
+                    { text: nomeCliente, bold: true }, // Variável em negrito
+                    { text: ", apresentamos a proposta oficial para a apresentação da cantora Stefane Albuquerque. O show tem duração de ", bold: false },
+                    { text: tempoShow, bold: true }, // Variável em negrito
+                    { text: " horas, entregando uma performance de alto padrão para o seu evento. Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento. Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento. A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
+                ];
+                
+                const tamanhoContrato = 15;
+                const xPosContrato = 7.5 * cmParaPt;
+                const limiteLargura = 12 * cmParaPt; 
+                let yPosContrato = 2 * cmParaPt; 
+                const espacamentoContrato = 18;
+
+                // Processa o texto com a nova função
+                const linhasContratoProcessadas = processarTextoMisto(fragmentosContrato, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
+
+                // Sobe o eixo Y baseando-se na quantidade de linhas para terminar perfeitamente em 2cm do rodapé
+                yPosContrato = yPosContrato + (linhasContratoProcessadas.length * espacamentoContrato);
+
+                // Desenha as palavras respeitando a variação de fonte
+                linhasContratoProcessadas.forEach(linha => {
+                    let currentX = xPosContrato;
+                    
+                    linha.forEach(word => {
+                        const fontToUse = word.bold ? fontNegrito : fontNormal;
+                        
+                        if (word.text.length > 0) {
+                            propostaPage.drawText(word.text, {
+                                x: currentX,
+                                y: yPosContrato,
+                                size: tamanhoContrato,
+                                font: fontToUse,
+                                color: corTexto,
+                            });
+                            // Avança o X com o tamanho exato da palavra escrita
+                            currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
+                        }
+                        
+                        if (word.hasSpaceAfter) {
+                            // Avança o X com o espaço em branco
+                            currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
+                        }
+                    });
+                    
+                    yPosContrato -= espacamentoContrato; 
+                });
+
                 // Salva e faz download
                 const pdfBytes = await pdfDoc.save();
                 const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -298,7 +403,7 @@
 
             } catch (error) {
                 console.error(error);
-                mostrarStatus('Erro ao gerar o PDF.', 'text-red-500');
+                mostrarStatus('Erro ao gerar o PDF. Verifique se preencheu todos os campos.', 'text-red-500');
             }
         }
 
