@@ -27,7 +27,7 @@
         </div>
 
         <button id="gerarBtn" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed" disabled>
-            Gerar PDF \
+            Gerar PDF Idêntico
         </button>
 
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
@@ -266,15 +266,15 @@
 
                 // === Configurações do INVESTIMENTO (TEXTO POR EXTENSO EM ITÁLICO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                const tamanhoExtenso = 25;
-                // Coloca o texto por extenso logo abaixo do número (espaço de 1,2 cm abaixo do número)
+                const tamanhoExtenso = 20; // Ajustado para 20
+                const xPosExtenso = 8 * cmParaPt; // Ajustado para 8 cm
                 const yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
 
                 propostaPage.drawText(textoPorExtenso, {
-                    x: xPosInvestimento, // Mantém o X em 9.5 cm
+                    x: xPosExtenso, 
                     y: yPosExtenso, 
                     size: tamanhoExtenso,
-                    font: fontItalico, // Utiliza a fonte em itálico carregada
+                    font: fontItalico, 
                     color: corTexto,
                 });
 
