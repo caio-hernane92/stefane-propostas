@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
-    <!-- Favicon adicionado abaixo -->
+    <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -17,24 +17,24 @@
         <h1 class="text-2xl font-bold text-center mb-6 text-pink-600">Gerador de Proposta</h1>
         
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Nome do Cliente</label>
+            <label class="block text-gray-700 font-bold mb-2">Nome do Cliente *</label>
             <input type="text" id="nomeClienteInput" placeholder="Ex: JOÃO DA SILVA" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Tempo de Show (Horas)</label>
+            <label class="block text-gray-700 font-bold mb-2">Tempo de Show (Horas) *</label>
             <input type="text" id="tempoShowInput" placeholder="Ex: 2 ou 2,5" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega</label>
+            <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega *</label>
             <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
                 <option value="">Carregando opções da planilha...</option>
             </select>
         </div>
 
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$)</label>
+            <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$) *</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
@@ -48,6 +48,12 @@
         </button>
 
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
+
+        <!-- Rodapé do formulário -->
+        <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between items-center w-full text-[10px] text-gray-400">
+            <span class="text-left">Todos os direitos reservados</span>
+            <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
+        </div>
     </div>
 
     <script type="module">
@@ -103,9 +109,8 @@
             e.target.value = valor;
         });
 
-        // --- FUNÇÃO PARA CONVERTER O TEMPO DE SHOW EM EXTENSO (CORRIGIDA) ---
+        // --- FUNÇÃO PARA CONVERTER O TEMPO DE SHOW EM EXTENSO ---
         function numeroParaExtensoPequeno(numStr) {
-            // Troca vírgula por ponto para o Javascript entender como decimal
             let text = numStr.replace(',', '.');
             let num = parseFloat(text);
             if (isNaN(num)) return numStr;
@@ -113,12 +118,10 @@
             let inteiro = Math.floor(num);
             let decimal = num - inteiro;
 
-            // Ajustado para o feminino, concordando com "horas"
             const unidadesFemininas = ["zero", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte"];
             
             let extensoInteiro = inteiro <= 20 ? unidadesFemininas[inteiro] : inteiro.toString();
 
-            // Identifica metades (ex: 5,5 -> cinco e meia)
             if (decimal === 0.5 || decimal === 0.50) {
                 if (inteiro === 0) return "meia"; 
                 return extensoInteiro + " e meia";
@@ -327,8 +330,9 @@
             const valorInvestimento = document.getElementById('investimentoInput').value;
             const observacao = document.getElementById('observacaoInput').value.trim();
 
+            // === VALIDAÇÃO DE CAMPOS OBRIGATÓRIOS ===
             if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
-                mostrarStatus('Preencha os campos obrigatórios!', 'text-red-500');
+                mostrarStatus('Preencha todos os campos obrigatórios!', 'text-red-500');
                 return;
             }
 
@@ -356,14 +360,15 @@
                 const corTexto = rgb(1, 1, 1); 
                 
                 // === ENTREGAS ===
-                const xPosEntregas = 9.5 * cmParaPt; 
+                // Ajustado o X para 8 cm e a quebra para 16 caracteres
+                const xPosEntregas = 8 * cmParaPt; 
                 let yPosEntregas = alturaPagina - (15 * cmParaPt); 
 
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
                     
                     const tamanhoEntregas = textoCompleto.length > 20 ? 23 : 26;
-                    const limiteCaracteres = 30;
+                    const limiteCaracteres = 16; 
                     const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
                     
                     linhasDeTexto.forEach(linha => {
@@ -385,7 +390,9 @@
                 // === INVESTIMENTO (NÚMERO) ===
                 const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                const yPosInvestimento = alturaPagina - (23.5 * cmParaPt); 
+                
+                // Abaixado em 0,1 cm (de 23.5 para 23.6 a partir do topo)
+                const yPosInvestimento = alturaPagina - (23.6 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
                 
@@ -418,7 +425,6 @@
 
                 // === TEXTO DE CONTRATO (COM QUEBRAS E TEMPO DE SHOW POR EXTENSO) ===
                 const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
-                // Determina se a palavra hora ficará no plural ou singular
                 const textoHoras = (tempoShow === "1" || tempoShow === "1,0" || tempoShow === "1.0") ? " hora" : " horas";
 
                 const paragrafosContrato = [
