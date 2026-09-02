@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
+    <!-- Favicon adicionado abaixo -->
+    <link rel="icon" type="image/png" href="favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
@@ -375,11 +377,8 @@
                     ]);
                 }
 
-                // Tamanho diminuído em 1 ponto (de 13 para 12)
                 const tamanhoContrato = 12; 
                 const xPosContrato = 7.5 * cmParaPt;
-                
-                // Largura ajustada para 12.5 cm
                 const limiteLargura = 12.5 * cmParaPt; 
                 
                 let yPosContrato = alturaPagina - (2 * cmParaPt); 
@@ -429,21 +428,17 @@
                 
                 const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
                 
-                // Diminui o tamanho da fonte em 2 (12 - 2 = 10)
                 const tamanhoValidade = tamanhoContrato - 2; 
                 const yPosValidade = 0.5 * cmParaPt; 
                 
-                // Calcula a largura do texto para alinhar perfeitamente à direita
                 const larguraTextoValidade = fontItalico.widthOfTextAtSize(textoValidade, tamanhoValidade);
-                
-                // Posição X calculada para finalizar a exatos 0.5 cm da borda direita da folha
                 const xPosValidade = larguraPagina - (0.5 * cmParaPt) - larguraTextoValidade;
 
                 propostaPage.drawText(textoValidade, {
                     x: xPosValidade, 
                     y: yPosValidade, 
                     size: tamanhoValidade, 
-                    font: fontItalico, // Fonte em itálico
+                    font: fontItalico, 
                     color: corTexto,
                 });
 
