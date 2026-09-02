@@ -1,27 +1,104 @@
 export const config = {
-  // Protege o site inteiro
   matcher: '/(.*)',
 };
 
-export default function middleware(request) {
-  const basicAuth = request.headers.get('authorization');
+export default async function middleware(request) {
+  const url = new URL(request.url);
 
-  if (basicAuth) {
-    const authValue = basicAuth.split(' ')[1];
-    // Decodifica o usuário e senha inseridos
-    const [user, password] = atob(authValue).split(':');
+  // --- EXCEÇÃO PARA ARQUIVOS ESTÁTICOS ---
+  // Permite que as imagens e o PDF base carreguem sem pedir senha. 
+  // Sem isso, a logo ficaria com imagem quebrada na tela de login.
+  if (
+    url.pathname.includes('/logo.png') || 
+    url.pathname.includes('/favicon.png') || 
+    url.pathname.includes('/template_limpo.pdf')
+  ) {
+    return; // Passa direto pela segurança
+  }
 
-    // Compara com as variáveis de segurança lá da Vercel
-    if (user === process.env.AUTH_USER && password === process.env.AUTH_PASS) {
-      return; 
+  // 1. Intercepta o envio do formulário de login (quando clica em "Entrar")
+  if (request.method === 'POST' && url.pathname === '/login-auth') {
+    const text = await request.text();
+    const params = new URLSearchParams(text);
+    const user = params.get('usuario');
+    const pass = params.get('senha');
+
+    // Valida com as variáveis seguras da Vercel
+    if (user === process.env.AUTH_USER && pass === process.env.AUTH_PASS) {
+      // Login aceito: Define o Cookie com validade exata de 1 hora (3600 segundos)
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': '/',
+          'Set-Cookie': 'sessao_ativa=true; Max-Age=3600; Path=/; HttpOnly; SameSite=Strict'
+        }
+      });
+    } else {
+      // Login negado: Redireciona avisando do erro
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': '/?erro=1'
+        }
+      });
     }
   }
 
-  // Se não estiver logado, exibe a tela de login nativa
-  return new Response('Acesso negado. Credenciais inválidas.', {
-    status: 401,
+  // 2. Verifica se a sessão está ativa a cada acesso
+  const cookieHeader = request.headers.get('cookie') || '';
+  if (cookieHeader.includes('sessao_ativa=true')) {
+    // Se tiver o cookie e ele não estiver vencido, carrega o site normalmente
+    return; 
+  }
+
+  // 3. Se a sessão expirou (bateu 1 hora) ou não logou, exibe a tela de login personalizada
+  const erroMsg = url.searchParams.has('erro') 
+    ? '<p class="text-red-500 text-sm font-bold text-center mb-4">Usuário ou senha incorretos!</p>' 
+    : '';
+
+  const htmlLogin = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Acesso Restrito - Stefane Albuquerque</title>
+        <link rel="icon" type="image/png" href="favicon.png">
+        <script src="https://cdn.tailwindcss.com"></script>
+    </head>
+    <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-sm flex flex-col items-center">
+            
+            <!-- LOGO INSERIDA NO LOGIN -->
+            <img src="logo.png" alt="Logo" class="mb-4 max-h-20 object-contain">
+            
+            <h1 class="text-2xl font-bold text-center mb-6 text-pink-600">Acesso Restrito</h1>
+            
+            ${erroMsg}
+            
+            <form action="/login-auth" method="POST" class="flex flex-col gap-4 w-full">
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">Usuário</label>
+                    <input type="text" name="usuario" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-bold mb-2">Senha</label>
+                    <input type="password" name="senha" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
+                </div>
+                <button type="submit" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300">
+                    Entrar
+                </button>
+            </form>
+        </div>
+    </body>
+    </html>
+  `;
+
+  return new Response(htmlLogin, {
+    status: 200,
     headers: {
-      'WWW-Authenticate': 'Basic realm="Acesso Restrito"',
-    },
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, max-age=0' // Evita que o navegador faça cache da tela de bloqueio
+    }
   });
 }
