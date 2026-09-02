@@ -267,21 +267,40 @@
             return linhas;
         }
 
-        // --- NOVA FUNÇÃO DE QUEBRA PARA ENTREGAS ---
-        function quebrarTextoEntregas(texto) {
-            // Se tiver até 21 caracteres, não quebra
-            if (texto.length <= 21) {
-                return [texto];
+        // --- NOVA LÓGICA CORRIGIDA PARA ENTREGAS ---
+        function quebrarTextoEntregas(textoOriginal) {
+            const textoComBullet = '• ' + textoOriginal;
+            
+            // 1. Se o texto (sem bullet) tiver 21 caracteres ou menos, NÃO quebra.
+            if (textoOriginal.length <= 21) {
+                return [textoComBullet];
             }
             
-            const palavras = texto.split(' ');
+            // 2. Se for maior que 21 e tiver dois pontos ':', quebra no dois pontos.
+            if (textoOriginal.includes(':')) {
+                const indice = textoOriginal.indexOf(':');
+                const primeiraLinha = '• ' + textoOriginal.substring(0, indice + 1);
+                const resto = textoOriginal.substring(indice + 1).trim();
+                
+                let linhas = [primeiraLinha];
+                
+                if (resto.length > 0) {
+                    // O restante é quebrado com limite de 30 caracteres
+                    const linhasResto = quebrarTexto(resto, 30);
+                    linhas = linhas.concat(linhasResto);
+                }
+                return linhas;
+            }
+            
+            // 3. Caso geral (>21 caracteres, sem ':')
+            const palavras = textoComBullet.split(' ');
             let linhas = [];
             let linhaAtual = '';
             let isPrimeiraLinha = true;
 
             palavras.forEach(palavra => {
-                // Primeira linha: limite 16. Próximas: limite 30.
-                const limite = isPrimeiraLinha ? 16 : 30;
+                // Primeira linha corta com 16 (+2 do bullet = 18). Próximas com 30.
+                const limite = isPrimeiraLinha ? 18 : 30;
                 
                 if ((linhaAtual + palavra).length > limite && linhaAtual.length > 0) {
                     linhas.push(linhaAtual.trim());
@@ -309,7 +328,7 @@
                         text: part,
                         bold: frag.bold,
                         italic: frag.italic || false,
-                        underline: frag.underline || false, // Adicionado suporte a sublinhado
+                        underline: frag.underline || false,
                         hasSpaceAfter: index < parts.length - 1
                     });
                 });
@@ -387,11 +406,10 @@
                 let yPosEntregas = alturaPagina - (15 * cmParaPt); 
 
                 entregasParaInserir.forEach(item => {
-                    const textoCompleto = `• ${item.entrega}`;
-                    const tamanhoEntregas = textoCompleto.length > 20 ? 23 : 26;
+                    const textoOriginal = item.entrega;
+                    const tamanhoEntregas = textoOriginal.length > 18 ? 23 : 26;
                     
-                    // Aplica a nova lógica de quebra de texto para as entregas
-                    const linhasDeTexto = quebrarTextoEntregas(textoCompleto);
+                    const linhasDeTexto = quebrarTextoEntregas(textoOriginal);
                     
                     linhasDeTexto.forEach(linha => {
                         propostaPage.drawText(linha, {
@@ -426,12 +444,11 @@
 
                 // === INVESTIMENTO (TEXTO POR EXTENSO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                // Fonte reduzida em 2 pontos (de 20 para 18)
                 const tamanhoExtenso = 18; 
                 const xPosExtenso = 8 * cmParaPt; 
                 let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
                 
-                const linhasExtenso = quebrarTexto(textoPorExtenso, 42); // Aumentei limite por causa da fonte menor
+                const linhasExtenso = quebrarTexto(textoPorExtenso, 42); 
 
                 linhasExtenso.forEach(linha => {
                     propostaPage.drawText(linha, {
@@ -462,18 +479,18 @@
                     ],
                     [
                         { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com ", bold: false },
-                        { text: "50% de sinal no ato do fechamento", bold: true }, // Negrito adicionado
+                        { text: "50% de sinal no ato do fechamento", bold: true }, 
                         { text: ".", bold: false }
                     ],
                     [
                         { text: "Os 50% restantes ", bold: false },
-                        { text: "devem ser quitados", bold: true }, // Negrito adicionado
+                        { text: "devem ser quitados", bold: true }, 
                         { text: " impreterivelmente até ", bold: false },
-                        { text: "24 horas", bold: true }, // Negrito adicionado
+                        { text: "24 horas", bold: true }, 
                         { text: " antes do evento.", bold: false }
                     ],
                     [
-                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false, underline: true } // Sublinhado adicionado
+                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false, underline: true } 
                     ]
                 ];
                 
@@ -513,7 +530,6 @@
                                 
                                 let wordW = fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
                                 
-                                // Função para desenhar o sublinhado da palavra
                                 if (word.underline) {
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
@@ -529,7 +545,6 @@
                             if (word.hasSpaceAfter) {
                                 let spaceW = fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
                                 
-                                // Função para manter o sublinhado nos espaços entre as palavras
                                 if (word.underline) {
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
