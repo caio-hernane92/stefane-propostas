@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
-    <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -49,9 +48,9 @@
 
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
 
-        <!-- Rodapé do formulário -->
+        <!-- Rodapé do formulário atualizado com símbolo ® -->
         <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between items-center w-full text-[10px] text-gray-400">
-            <span class="text-left">Todos os direitos reservados</span>
+            <span class="text-left">Todos os direitos reservados &reg;</span>
             <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
         </div>
     </div>
@@ -59,11 +58,8 @@
     <script type="module">
         import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
 
-        // ==========================================
-        // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&t=${new Date().getTime()}`;
-        // ==========================================
 
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
@@ -71,12 +67,10 @@
         const investimentoInput = document.getElementById('investimentoInput');
         const nomeClienteInput = document.getElementById('nomeClienteInput');
 
-        // --- FORÇAR MAIÚSCULAS NO NOME DO CLIENTE ---
         nomeClienteInput.addEventListener('input', function(e) {
             e.target.value = e.target.value.toUpperCase();
         });
 
-        // --- MÁSCARA DINÂMICA DO VALOR DO INVESTIMENTO ---
         investimentoInput.addEventListener('input', function(e) {
             let valor = e.target.value.replace(/[^\d,]/g, '');
             const partes = valor.split(',');
@@ -109,7 +103,6 @@
             e.target.value = valor;
         });
 
-        // --- FUNÇÃO PARA CONVERTER O TEMPO DE SHOW EM EXTENSO ---
         function numeroParaExtensoPequeno(numStr) {
             let text = numStr.replace(',', '.');
             let num = parseFloat(text);
@@ -130,7 +123,6 @@
             return extensoInteiro; 
         }
 
-        // --- FUNÇÃO PARA CONVERTER NÚMERO DE REAIS EM EXTENSO ---
         function numeroParaExtensoReais(valorRecebido) {
             let valorStr = valorRecebido.replace(/\./g, '').replace(',', '.');
             let valorNum = parseFloat(valorStr);
@@ -275,6 +267,38 @@
             return linhas;
         }
 
+        // --- NOVA FUNÇÃO DE QUEBRA PARA ENTREGAS ---
+        function quebrarTextoEntregas(texto) {
+            // Se tiver até 21 caracteres, não quebra
+            if (texto.length <= 21) {
+                return [texto];
+            }
+            
+            const palavras = texto.split(' ');
+            let linhas = [];
+            let linhaAtual = '';
+            let isPrimeiraLinha = true;
+
+            palavras.forEach(palavra => {
+                // Primeira linha: limite 16. Próximas: limite 30.
+                const limite = isPrimeiraLinha ? 16 : 30;
+                
+                if ((linhaAtual + palavra).length > limite && linhaAtual.length > 0) {
+                    linhas.push(linhaAtual.trim());
+                    linhaAtual = palavra + ' ';
+                    isPrimeiraLinha = false;
+                } else {
+                    linhaAtual += palavra + ' ';
+                }
+            });
+            
+            if (linhaAtual.trim()) {
+                linhas.push(linhaAtual.trim());
+            }
+            
+            return linhas;
+        }
+
         function processarTextoMisto(fragmentos, maxLargura, tamanho, fontNormal, fontNegrito, fontItalico) {
             let palavras = [];
             
@@ -285,6 +309,7 @@
                         text: part,
                         bold: frag.bold,
                         italic: frag.italic || false,
+                        underline: frag.underline || false, // Adicionado suporte a sublinhado
                         hasSpaceAfter: index < parts.length - 1
                     });
                 });
@@ -330,7 +355,6 @@
             const valorInvestimento = document.getElementById('investimentoInput').value;
             const observacao = document.getElementById('observacaoInput').value.trim();
 
-            // === VALIDAÇÃO DE CAMPOS OBRIGATÓRIOS ===
             if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
                 mostrarStatus('Preencha todos os campos obrigatórios!', 'text-red-500');
                 return;
@@ -345,7 +369,6 @@
                 const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
                 const pdfDoc = await PDFDocument.load(existingPdfBytes);
                 
-                // Carrega fontes
                 const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
                 const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); 
                 const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica); 
@@ -360,16 +383,15 @@
                 const corTexto = rgb(1, 1, 1); 
                 
                 // === ENTREGAS ===
-                // Ajustado o X para 8 cm e a quebra para 16 caracteres
                 const xPosEntregas = 8 * cmParaPt; 
                 let yPosEntregas = alturaPagina - (15 * cmParaPt); 
 
                 entregasParaInserir.forEach(item => {
                     const textoCompleto = `• ${item.entrega}`;
-                    
                     const tamanhoEntregas = textoCompleto.length > 20 ? 23 : 26;
-                    const limiteCaracteres = 16; 
-                    const linhasDeTexto = quebrarTexto(textoCompleto, limiteCaracteres);
+                    
+                    // Aplica a nova lógica de quebra de texto para as entregas
+                    const linhasDeTexto = quebrarTextoEntregas(textoCompleto);
                     
                     linhasDeTexto.forEach(linha => {
                         propostaPage.drawText(linha, {
@@ -390,8 +412,6 @@
                 // === INVESTIMENTO (NÚMERO) ===
                 const tamanhoInvestimento = 50; 
                 const xPosInvestimento = 9.5 * cmParaPt; 
-                
-                // Abaixado em 0,1 cm (de 23.5 para 23.6 a partir do topo)
                 const yPosInvestimento = alturaPagina - (23.6 * cmParaPt); 
                 
                 const textoDinheiro = `R$ ${valorInvestimento}`;
@@ -406,11 +426,12 @@
 
                 // === INVESTIMENTO (TEXTO POR EXTENSO) ===
                 const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                const tamanhoExtenso = 20; 
+                // Fonte reduzida em 2 pontos (de 20 para 18)
+                const tamanhoExtenso = 18; 
                 const xPosExtenso = 8 * cmParaPt; 
                 let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
                 
-                const linhasExtenso = quebrarTexto(textoPorExtenso, 37);
+                const linhasExtenso = quebrarTexto(textoPorExtenso, 42); // Aumentei limite por causa da fonte menor
 
                 linhasExtenso.forEach(linha => {
                     propostaPage.drawText(linha, {
@@ -420,10 +441,10 @@
                         font: fontItalico, 
                         color: corTexto,
                     });
-                    yPosExtenso -= 22; 
+                    yPosExtenso -= 20; 
                 });
 
-                // === TEXTO DE CONTRATO (COM QUEBRAS E TEMPO DE SHOW POR EXTENSO) ===
+                // === TEXTO DE CONTRATO ===
                 const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
                 const textoHoras = (tempoShow === "1" || tempoShow === "1,0" || tempoShow === "1.0") ? " hora" : " horas";
 
@@ -440,13 +461,19 @@
                         { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
                     ],
                     [
-                        { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com 50% de sinal no ato do fechamento.", bold: false }
+                        { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com ", bold: false },
+                        { text: "50% de sinal no ato do fechamento", bold: true }, // Negrito adicionado
+                        { text: ".", bold: false }
                     ],
                     [
-                        { text: "Os 50% restantes devem ser quitados impreterivelmente até 24 horas antes do evento.", bold: false }
+                        { text: "Os 50% restantes ", bold: false },
+                        { text: "devem ser quitados", bold: true }, // Negrito adicionado
+                        { text: " impreterivelmente até ", bold: false },
+                        { text: "24 horas", bold: true }, // Negrito adicionado
+                        { text: " antes do evento.", bold: false }
                     ],
                     [
-                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false }
+                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false, underline: true } // Sublinhado adicionado
                     ]
                 ];
                 
@@ -460,9 +487,7 @@
                 const tamanhoContrato = 12; 
                 const xPosContrato = 7.5 * cmParaPt;
                 const limiteLargura = 12.5 * cmParaPt; 
-                
                 let yPosContrato = alturaPagina - (2 * cmParaPt); 
-                
                 const espacamentoContrato = 15; 
                 const espacamentoParagrafo = 8; 
 
@@ -485,11 +510,36 @@
                                     font: fontToUse,
                                     color: corTexto,
                                 });
-                                currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
+                                
+                                let wordW = fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
+                                
+                                // Função para desenhar o sublinhado da palavra
+                                if (word.underline) {
+                                    propostaPage.drawLine({
+                                        start: { x: currentX, y: yPosContrato - 1.5 },
+                                        end: { x: currentX + wordW, y: yPosContrato - 1.5 },
+                                        thickness: 0.8,
+                                        color: corTexto
+                                    });
+                                }
+                                
+                                currentX += wordW;
                             }
                             
                             if (word.hasSpaceAfter) {
-                                currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
+                                let spaceW = fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
+                                
+                                // Função para manter o sublinhado nos espaços entre as palavras
+                                if (word.underline) {
+                                    propostaPage.drawLine({
+                                        start: { x: currentX, y: yPosContrato - 1.5 },
+                                        end: { x: currentX + spaceW, y: yPosContrato - 1.5 },
+                                        thickness: 0.8,
+                                        color: corTexto
+                                    });
+                                }
+                                
+                                currentX += spaceW;
                             }
                         });
                         
@@ -499,7 +549,7 @@
                     yPosContrato -= espacamentoParagrafo; 
                 });
 
-                // === VALIDADE DA PROPOSTA (CALCULADA: HOJE + 20 DIAS) ===
+                // === VALIDADE DA PROPOSTA ===
                 const dataHoje = new Date();
                 dataHoje.setDate(dataHoje.getDate() + 20);
                 
@@ -509,7 +559,6 @@
                 const validadeFormatada = `${dia}/${mes}/${ano}`;
                 
                 const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
-                
                 const tamanhoValidade = tamanhoContrato - 2; 
                 const yPosValidade = 0.5 * cmParaPt; 
                 

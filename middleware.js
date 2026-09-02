@@ -89,6 +89,12 @@ export default async function middleware(request) {
                     Entrar
                 </button>
             </form>
+
+            <!-- Rodapé adicionado aqui -->
+            <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between items-center w-full text-[10px] text-gray-400">
+                <span class="text-left">Todos os direitos reservados &reg;</span>
+                <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
+            </div>
         </div>
     </body>
     </html>
