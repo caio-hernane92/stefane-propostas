@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
-    <!-- Favicon adicionado abaixo -->
+    <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -18,7 +18,7 @@
         
         <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Nome do Cliente</label>
-            <input type="text" id="nomeClienteInput" placeholder="Ex: João da Silva" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+            <input type="text" id="nomeClienteInput" placeholder="Ex: JOÃO DA SILVA" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-4 w-full">
@@ -56,37 +56,34 @@
         // ==========================================
         // 1. CONFIGURAÇÃO DA PLANILHA DO GOOGLE
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
+        // Adicionada uma query "t" com timestamp para evitar cache e corrigir o erro de carregamento
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&t=${new Date().getTime()}`;
         // ==========================================
-
-        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
 
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
         const statusMsg = document.getElementById('statusMsg');
         const investimentoInput = document.getElementById('investimentoInput');
+        const nomeClienteInput = document.getElementById('nomeClienteInput');
+
+        // --- FORÇAR MAIÚSCULAS NO NOME DO CLIENTE ---
+        nomeClienteInput.addEventListener('input', function(e) {
+            e.target.value = e.target.value.toUpperCase();
+        });
 
         // --- MÁSCARA DINÂMICA DO VALOR DO INVESTIMENTO ---
         investimentoInput.addEventListener('input', function(e) {
-            // Remove tudo que não for dígito ou vírgula
             let valor = e.target.value.replace(/[^\d,]/g, '');
-            
-            // Garante que só exista uma vírgula no máximo
             const partes = valor.split(',');
             if (partes.length > 2) {
                 valor = partes[0] + ',' + partes.slice(1).join('');
             }
-            
-            // Limita a 2 casas decimais enquanto o usuário digita
             if (valor.includes(',')) {
                 const [inteiro, decimal] = valor.split(',');
                 valor = inteiro + ',' + decimal.substring(0, 2);
             }
-            
-            // Separa a parte inteira para aplicar os pontos de milhar
             const partesAjustadas = valor.split(',');
             let parteInteira = partesAjustadas[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-            
-            // Reconstrói o valor final
             if (partesAjustadas.length > 1) {
                 e.target.value = parteInteira + ',' + partesAjustadas[1];
             } else {
@@ -94,16 +91,12 @@
             }
         });
 
-        // --- AUTO-COMPLETAR CENTAVOS AO SAIR DO CAMPO ---
         investimentoInput.addEventListener('blur', function(e) {
             let valor = e.target.value;
             if (!valor) return;
-            
-            // Se o usuário não digitou vírgula, acrescenta ,00
             if (!valor.includes(',')) {
                 valor += ',00';
             } else {
-                // Se digitou a vírgula mas faltam casas (ex: 1.000, ou 1.000,5), completa com zeros
                 const partes = valor.split(',');
                 if (partes[1].length === 0) valor += '00';
                 else if (partes[1].length === 1) valor += '0';
@@ -111,7 +104,20 @@
             e.target.value = valor;
         });
 
-        // --- FUNÇÃO PARA CONVERTER NÚMERO EM EXTENSO (REAIS) ---
+        // --- FUNÇÃO PARA CONVERTER O TEMPO DE SHOW EM EXTENSO ---
+        function numeroParaExtensoPequeno(numStr) {
+            const num = parseInt(numStr, 10);
+            if (isNaN(num)) return numStr; // Se não for número, retorna como digitou
+            const unidades = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte"];
+            if (num >= 0 && num <= 20) return unidades[num];
+            if (num === 21) return "vinte e um";
+            if (num === 22) return "vinte e dois";
+            if (num === 23) return "vinte e três";
+            if (num === 24) return "vinte e quatro";
+            return numStr; 
+        }
+
+        // --- FUNÇÃO PARA CONVERTER NÚMERO DE REAIS EM EXTENSO ---
         function numeroParaExtensoReais(valorRecebido) {
             let valorStr = valorRecebido.replace(/\./g, '').replace(',', '.');
             let valorNum = parseFloat(valorStr);
@@ -174,6 +180,8 @@
             return `(${final})`;
         }
 
+        let dadosPlanilha = [];
+
         function parseCSVLine(text) {
             const re_value = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
             let a = [];
@@ -189,7 +197,7 @@
         async function carregarDadosDoGoogleSheets() {
             try {
                 const resposta = await fetch(CSV_URL);
-                if (!resposta.ok) throw new Error("Erro ao acessar a planilha.");
+                if (!resposta.ok) throw new Error("Erro de rede ao acessar a planilha.");
                 
                 const textoCsv = await resposta.text();
                 const linhas = textoCsv.split('\n');
@@ -214,6 +222,10 @@
 
                 const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
                 
+                if (tiposUnicos.length === 0) {
+                    throw new Error("Planilha vazia ou em formato incorreto.");
+                }
+
                 selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
                 tiposUnicos.forEach(tipo => {
                     const option = document.createElement('option');
@@ -222,15 +234,14 @@
                     selectElement.appendChild(option);
                 });
 
-                if (tiposUnicos.length > 0) {
-                    selectElement.disabled = false;
-                    gerarBtn.disabled = false;
-                    gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                }
+                selectElement.disabled = false;
+                gerarBtn.disabled = false;
+                gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
 
             } catch (erro) {
                 console.error(erro);
-                mostrarStatus('Erro ao carregar a planilha.', 'text-red-500');
+                selectElement.innerHTML = '<option value="">Erro ao carregar a planilha.</option>';
+                mostrarStatus('Erro ao carregar a planilha. Verifique se o link está público.', 'text-red-500');
             }
         }
 
@@ -251,7 +262,8 @@
             return linhas;
         }
 
-        function processarTextoMisto(fragmentos, maxLargura, tamanho, fontNormal, fontNegrito) {
+        // --- ATUALIZADA PARA SUPORTAR ITÁLICO ---
+        function processarTextoMisto(fragmentos, maxLargura, tamanho, fontNormal, fontNegrito, fontItalico) {
             let palavras = [];
             
             fragmentos.forEach(frag => {
@@ -260,6 +272,7 @@
                     palavras.push({
                         text: part,
                         bold: frag.bold,
+                        italic: frag.italic || false,
                         hasSpaceAfter: index < parts.length - 1
                     });
                 });
@@ -270,9 +283,11 @@
             let larguraAtual = 0;
 
             palavras.forEach(word => {
-                const fontToUse = word.bold ? fontNegrito : fontNormal;
+                let fontToUse = fontNormal;
+                if (word.bold) fontToUse = fontNegrito;
+                else if (word.italic) fontToUse = fontItalico;
+
                 let wordWidth = 0;
-                
                 if (word.text.length > 0) {
                     wordWidth = fontToUse.widthOfTextAtSize(word.text, tamanho);
                 }
@@ -392,7 +407,10 @@
                     yPosExtenso -= 22; 
                 });
 
-                // === TEXTO DE CONTRATO (COM QUEBRAS DE PARÁGRAFO) ===
+                // === TEXTO DE CONTRATO (COM QUEBRAS E TEMPO DE SHOW POR EXTENSO) ===
+                // Converte as horas
+                const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
+
                 const paragrafosContrato = [
                     [
                         { text: "Prezado(a) ", bold: false },
@@ -401,6 +419,7 @@
                         { text: "Stefane Albuquerque", bold: true }, 
                         { text: ". O show tem duração de ", bold: false },
                         { text: tempoShow, bold: true }, 
+                        { text: ` (${tempoShowExtenso})`, italic: true, bold: false }, // Tempo por extenso, itálico
                         { text: " horas", bold: true }, 
                         { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
                     ],
@@ -432,13 +451,15 @@
                 const espacamentoParagrafo = 8; 
 
                 paragrafosContrato.forEach(paragrafo => {
-                    const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito);
+                    const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito, fontItalico);
 
                     linhasDoParagrafo.forEach(linha => {
                         let currentX = xPosContrato;
                         
                         linha.forEach(word => {
-                            const fontToUse = word.bold ? fontNegrito : fontNormal;
+                            let fontToUse = fontNormal;
+                            if (word.bold) fontToUse = fontNegrito;
+                            else if (word.italic) fontToUse = fontItalico;
                             
                             if (word.text.length > 0) {
                                 propostaPage.drawText(word.text, {
