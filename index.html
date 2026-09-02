@@ -63,8 +63,53 @@
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
         const statusMsg = document.getElementById('statusMsg');
+        const investimentoInput = document.getElementById('investimentoInput');
 
-        let dadosPlanilha = [];
+        // --- MÁSCARA DINÂMICA DO VALOR DO INVESTIMENTO ---
+        investimentoInput.addEventListener('input', function(e) {
+            // Remove tudo que não for dígito ou vírgula
+            let valor = e.target.value.replace(/[^\d,]/g, '');
+            
+            // Garante que só exista uma vírgula no máximo
+            const partes = valor.split(',');
+            if (partes.length > 2) {
+                valor = partes[0] + ',' + partes.slice(1).join('');
+            }
+            
+            // Limita a 2 casas decimais enquanto o usuário digita
+            if (valor.includes(',')) {
+                const [inteiro, decimal] = valor.split(',');
+                valor = inteiro + ',' + decimal.substring(0, 2);
+            }
+            
+            // Separa a parte inteira para aplicar os pontos de milhar
+            const partesAjustadas = valor.split(',');
+            let parteInteira = partesAjustadas[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+            
+            // Reconstrói o valor final
+            if (partesAjustadas.length > 1) {
+                e.target.value = parteInteira + ',' + partesAjustadas[1];
+            } else {
+                e.target.value = parteInteira;
+            }
+        });
+
+        // --- AUTO-COMPLETAR CENTAVOS AO SAIR DO CAMPO ---
+        investimentoInput.addEventListener('blur', function(e) {
+            let valor = e.target.value;
+            if (!valor) return;
+            
+            // Se o usuário não digitou vírgula, acrescenta ,00
+            if (!valor.includes(',')) {
+                valor += ',00';
+            } else {
+                // Se digitou a vírgula mas faltam casas (ex: 1.000, ou 1.000,5), completa com zeros
+                const partes = valor.split(',');
+                if (partes[1].length === 0) valor += '00';
+                else if (partes[1].length === 1) valor += '0';
+            }
+            e.target.value = valor;
+        });
 
         // --- FUNÇÃO PARA CONVERTER NÚMERO EM EXTENSO (REAIS) ---
         function numeroParaExtensoReais(valorRecebido) {
