@@ -4,7 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
+    
+    <!-- Configurações PWA e Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#db2777">
+    
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
@@ -54,6 +59,17 @@
             <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
         </div>
     </div>
+
+    <!-- Script de Registro do Service Worker para modo Offline -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker Registrado!', reg))
+                .catch(err => console.error('Erro no Service Worker:', err));
+            });
+        }
+    </script>
 
     <script type="module">
         import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
@@ -199,55 +215,65 @@
             return a.map(item => item ? item.replace(/""/g, '"').trim() : "");
         }
 
+        // --- SISTEMA HÍBRIDO (ONLINE/OFFLINE) PARA A PLANILHA ---
         async function carregarDadosDoGoogleSheets() {
             try {
                 const resposta = await fetch(CSV_URL);
                 if (!resposta.ok) throw new Error("Erro de rede ao acessar a planilha.");
                 
                 const textoCsv = await resposta.text();
-                const linhas = textoCsv.split('\n');
+                localStorage.setItem('cachePlanilha', textoCsv); 
                 
-                for (let i = 1; i < linhas.length; i++) {
-                    if (linhas[i].trim() === '') continue;
-                    
-                    const colunas = parseCSVLine(linhas[i]);
-                    
-                    if(colunas.length >= 2) {
-                        const entregaVal = colunas[0];
-                        const tipoVal = colunas[1];
-                        
-                        if(tipoVal && entregaVal) {
-                            dadosPlanilha.push({
-                                entrega: entregaVal,
-                                tipo: tipoVal
-                            });
-                        }
-                    }
-                }
-
-                const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
-                
-                if (tiposUnicos.length === 0) {
-                    throw new Error("Planilha vazia ou em formato incorreto.");
-                }
-
-                selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
-                tiposUnicos.forEach(tipo => {
-                    const option = document.createElement('option');
-                    option.value = tipo;
-                    option.textContent = tipo;
-                    selectElement.appendChild(option);
-                });
-
-                selectElement.disabled = false;
-                gerarBtn.disabled = false;
-                gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                processarCSV(textoCsv);
 
             } catch (erro) {
-                console.error(erro);
-                selectElement.innerHTML = '<option value="">Erro ao carregar a planilha.</option>';
-                mostrarStatus('Erro ao carregar a planilha. Verifique se o link está público.', 'text-red-500');
+                console.warn("Falha na conexão. Buscando cache local...");
+                const cacheLocal = localStorage.getItem('cachePlanilha');
+                
+                if (cacheLocal) {
+                    processarCSV(cacheLocal);
+                    mostrarStatus('Modo Offline Ativo. Usando dados da última sincronização.', 'text-yellow-600');
+                } else {
+                    selectElement.innerHTML = '<option value="">Erro de conexão</option>';
+                    mostrarStatus('Sem internet e sem dados salvos. Conecte-se para baixar as opções.', 'text-red-500');
+                }
             }
+        }
+
+        function processarCSV(textoCsv) {
+            const linhas = textoCsv.split('\n');
+            dadosPlanilha = []; 
+
+            for (let i = 1; i < linhas.length; i++) {
+                if (linhas[i].trim() === '') continue;
+                
+                const colunas = parseCSVLine(linhas[i]);
+                
+                if(colunas.length >= 2) {
+                    const entregaVal = colunas[0];
+                    const tipoVal = colunas[1];
+                    
+                    if(tipoVal && entregaVal) {
+                        dadosPlanilha.push({ entrega: entregaVal, tipo: tipoVal });
+                    }
+                }
+            }
+
+            const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
+            
+            if (tiposUnicos.length === 0) return;
+
+            selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
+            tiposUnicos.forEach(tipo => {
+                const option = document.createElement('option');
+                option.value = tipo;
+                option.textContent = tipo;
+                selectElement.appendChild(option);
+            });
+
+            selectElement.disabled = false;
+            gerarBtn.disabled = false;
+            gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
 
         function quebrarTexto(texto, maxCaracteresPorLinha) {
@@ -270,12 +296,10 @@
         function quebrarTextoEntregas(textoOriginal) {
             const textoComBullet = '• ' + textoOriginal;
             
-            // 1. Se o texto (sem bullet) tiver 21 caracteres ou menos, NÃO quebra.
             if (textoOriginal.length <= 21) {
                 return [textoComBullet];
             }
             
-            // 2. Se for maior que 21 e tiver dois pontos ':', quebra no dois pontos.
             if (textoOriginal.includes(':')) {
                 const indice = textoOriginal.indexOf(':');
                 const primeiraLinha = '• ' + textoOriginal.substring(0, indice + 1);
@@ -284,21 +308,18 @@
                 let linhas = [primeiraLinha];
                 
                 if (resto.length > 0) {
-                    // O restante é quebrado com limite de 30 caracteres
                     const linhasResto = quebrarTexto(resto, 30);
                     linhas = linhas.concat(linhasResto);
                 }
                 return linhas;
             }
             
-            // 3. Caso geral (>21 caracteres, sem ':')
             const palavras = textoComBullet.split(' ');
             let linhas = [];
             let linhaAtual = '';
             let isPrimeiraLinha = true;
 
             palavras.forEach(palavra => {
-                // Primeira linha corta com 16 (+2 do bullet = 18). Próximas com 30.
                 const limite = isPrimeiraLinha ? 18 : 30;
                 
                 if ((linhaAtual + palavra).length > limite && linhaAtual.length > 0) {
@@ -507,15 +528,18 @@
                 const espacamentoContrato = 15; 
                 const espacamentoParagrafo = 8; 
 
-                const corContorno = rgb(0, 0, 0); // Preto para o contorno das letras
-                const espessuraContorno = 0.3; // Contorno bem fino para destacar as palavras
-
-                // Lista de direções para gerar o efeito de contorno/sombra nas letras
+                const corContorno = rgb(0, 0, 0);
+                
+                // Nova matriz dupla para criar um contorno BEM grosso e sem falhas (círculo externo + interno)
+                const espessuraGrossa = 0.8;
+                const espessuraMedia = 0.4;
                 const offsetsContorno = [
-                    [-espessuraContorno, 0], [espessuraContorno, 0],
-                    [0, -espessuraContorno], [0, espessuraContorno],
-                    [-espessuraContorno, -espessuraContorno], [espessuraContorno, espessuraContorno],
-                    [-espessuraContorno, espessuraContorno], [espessuraContorno, -espessuraContorno]
+                    // Camada Externa
+                    [-espessuraGrossa, 0], [espessuraGrossa, 0], [0, -espessuraGrossa], [0, espessuraGrossa],
+                    [-espessuraGrossa, -espessuraGrossa], [espessuraGrossa, espessuraGrossa], [-espessuraGrossa, espessuraGrossa], [espessuraGrossa, -espessuraGrossa],
+                    // Camada Interna (Tapa os "buracos" do serrilhado gerado pelo afastamento)
+                    [-espessuraMedia, 0], [espessuraMedia, 0], [0, -espessuraMedia], [0, espessuraMedia],
+                    [-espessuraMedia, -espessuraMedia], [espessuraMedia, espessuraMedia], [-espessuraMedia, espessuraMedia], [espessuraMedia, -espessuraMedia]
                 ];
 
                 paragrafosContrato.forEach(paragrafo => {
@@ -530,7 +554,7 @@
                             else if (word.italic) fontToUse = fontItalico;
                             
                             if (word.text.length > 0) {
-                                // 1º Passo: Desenha o contorno da palavra repetindo ela em preto nas bordas
+                                // Desenha toda a camada grossa de sombra/contorno
                                 offsetsContorno.forEach(offset => {
                                     propostaPage.drawText(word.text, {
                                         x: currentX + offset[0],
@@ -541,7 +565,7 @@
                                     });
                                 });
 
-                                // 2º Passo: Desenha a palavra em branco por cima
+                                // Desenha o texto principal em branco por cima
                                 propostaPage.drawText(word.text, {
                                     x: currentX,
                                     y: yPosContrato,
@@ -553,10 +577,11 @@
                                 let wordW = fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
                                 
                                 if (word.underline) {
+                                    // Aumentei um pouco a grossura da linha do sublinhado também (1.2)
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
                                         end: { x: currentX + wordW, y: yPosContrato - 1.5 },
-                                        thickness: 0.8,
+                                        thickness: 1.2,
                                         color: corTexto
                                     });
                                 }
@@ -571,7 +596,7 @@
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
                                         end: { x: currentX + spaceW, y: yPosContrato - 1.5 },
-                                        thickness: 0.8,
+                                        thickness: 1.2,
                                         color: corTexto
                                     });
                                 }
@@ -601,6 +626,17 @@
                 
                 const larguraTextoValidade = fontItalico.widthOfTextAtSize(textoValidade, tamanhoValidade);
                 const xPosValidade = larguraPagina - (0.5 * cmParaPt) - larguraTextoValidade;
+
+                // Também adiciona o contorno espesso na validade da proposta
+                offsetsContorno.forEach(offset => {
+                    propostaPage.drawText(textoValidade, {
+                        x: xPosValidade + offset[0], 
+                        y: yPosValidade + offset[1], 
+                        size: tamanhoValidade, 
+                        font: fontItalico, 
+                        color: corContorno,
+                    });
+                });
 
                 propostaPage.drawText(textoValidade, {
                     x: xPosValidade, 
