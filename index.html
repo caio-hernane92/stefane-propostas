@@ -4,12 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de Propostas - Stefane Albuquerque</title>
-    
-    <!-- Configurações PWA e Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#db2777">
-    
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
@@ -33,7 +28,7 @@
         <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Selecione o Tipo de Entrega *</label>
             <select id="tipoSelect" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" disabled>
-                <option value="">Carregando opções...</option>
+                <option value="">Carregando opções da planilha...</option>
             </select>
         </div>
 
@@ -60,17 +55,6 @@
         </div>
     </div>
 
-    <!-- Script de Registro do Service Worker para modo Offline -->
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js')
-                .then(reg => console.log('Service Worker Registrado!', reg))
-                .catch(err => console.error('Erro no Service Worker:', err));
-            });
-        }
-    </script>
-
     <script type="module">
         import { PDFDocument, rgb, StandardFonts } from 'https://cdn.jsdelivr.net/npm/pdf-lib/+esm'
 
@@ -83,12 +67,10 @@
         const investimentoInput = document.getElementById('investimentoInput');
         const nomeClienteInput = document.getElementById('nomeClienteInput');
 
-        // --- FORÇAR MAIÚSCULAS ---
         nomeClienteInput.addEventListener('input', function(e) {
             e.target.value = e.target.value.toUpperCase();
         });
 
-        // --- MÁSCARA DINÂMICA DO INVESTIMENTO ---
         investimentoInput.addEventListener('input', function(e) {
             let valor = e.target.value.replace(/[^\d,]/g, '');
             const partes = valor.split(',');
@@ -121,7 +103,6 @@
             e.target.value = valor;
         });
 
-        // --- FUNÇÕES DE EXTENSO ---
         function numeroParaExtensoPequeno(numStr) {
             let text = numStr.replace(',', '.');
             let num = parseFloat(text);
@@ -138,6 +119,7 @@
                 if (inteiro === 0) return "meia"; 
                 return extensoInteiro + " e meia";
             }
+            
             return extensoInteiro; 
         }
 
@@ -217,69 +199,57 @@
             return a.map(item => item ? item.replace(/""/g, '"').trim() : "");
         }
 
-        // --- SISTEMA HÍBRIDO (ONLINE/OFFLINE) PARA A PLANILHA ---
         async function carregarDadosDoGoogleSheets() {
             try {
                 const resposta = await fetch(CSV_URL);
                 if (!resposta.ok) throw new Error("Erro de rede ao acessar a planilha.");
                 
                 const textoCsv = await resposta.text();
-                // Salva no cache local do navegador para quando estiver offline
-                localStorage.setItem('cachePlanilha', textoCsv); 
+                const linhas = textoCsv.split('\n');
                 
-                processarCSV(textoCsv);
-
-            } catch (erro) {
-                console.warn("Falha na conexão. Buscando cache local...");
-                const cacheLocal = localStorage.getItem('cachePlanilha');
-                
-                if (cacheLocal) {
-                    processarCSV(cacheLocal);
-                    mostrarStatus('Modo Offline Ativo. Usando dados da última sincronização.', 'text-yellow-600');
-                } else {
-                    selectElement.innerHTML = '<option value="">Erro de conexão</option>';
-                    mostrarStatus('Sem internet e sem dados salvos. Conecte-se para baixar as opções.', 'text-red-500');
-                }
-            }
-        }
-
-        function processarCSV(textoCsv) {
-            const linhas = textoCsv.split('\n');
-            dadosPlanilha = []; 
-
-            for (let i = 1; i < linhas.length; i++) {
-                if (linhas[i].trim() === '') continue;
-                
-                const colunas = parseCSVLine(linhas[i]);
-                
-                if(colunas.length >= 2) {
-                    const entregaVal = colunas[0];
-                    const tipoVal = colunas[1];
+                for (let i = 1; i < linhas.length; i++) {
+                    if (linhas[i].trim() === '') continue;
                     
-                    if(tipoVal && entregaVal) {
-                        dadosPlanilha.push({ entrega: entregaVal, tipo: tipoVal });
+                    const colunas = parseCSVLine(linhas[i]);
+                    
+                    if(colunas.length >= 2) {
+                        const entregaVal = colunas[0];
+                        const tipoVal = colunas[1];
+                        
+                        if(tipoVal && entregaVal) {
+                            dadosPlanilha.push({
+                                entrega: entregaVal,
+                                tipo: tipoVal
+                            });
+                        }
                     }
                 }
+
+                const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
+                
+                if (tiposUnicos.length === 0) {
+                    throw new Error("Planilha vazia ou em formato incorreto.");
+                }
+
+                selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
+                tiposUnicos.forEach(tipo => {
+                    const option = document.createElement('option');
+                    option.value = tipo;
+                    option.textContent = tipo;
+                    selectElement.appendChild(option);
+                });
+
+                selectElement.disabled = false;
+                gerarBtn.disabled = false;
+                gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            } catch (erro) {
+                console.error(erro);
+                selectElement.innerHTML = '<option value="">Erro ao carregar a planilha.</option>';
+                mostrarStatus('Erro ao carregar a planilha. Verifique se o link está público.', 'text-red-500');
             }
-
-            const tiposUnicos = [...new Set(dadosPlanilha.map(item => item.tipo))].filter(tipo => tipo !== "");
-            
-            if (tiposUnicos.length === 0) return;
-
-            selectElement.innerHTML = '<option value="">Selecione um tipo...</option>';
-            tiposUnicos.forEach(tipo => {
-                const option = document.createElement('option');
-                option.value = tipo;
-                option.textContent = tipo;
-                selectElement.appendChild(option);
-            });
-
-            selectElement.disabled = false;
-            gerarBtn.disabled = false;
-            gerarBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
 
-        // --- FUNÇÕES DE QUEBRA DE TEXTO ---
         function quebrarTexto(texto, maxCaracteresPorLinha) {
             const palavras = texto.split(' ');
             let linhas = [];
@@ -300,12 +270,12 @@
         function quebrarTextoEntregas(textoOriginal) {
             const textoComBullet = '• ' + textoOriginal;
             
-            // 1. Sem quebra para até 21 caracteres
+            // 1. Se o texto (sem bullet) tiver 21 caracteres ou menos, NÃO quebra.
             if (textoOriginal.length <= 21) {
                 return [textoComBullet];
             }
             
-            // 2. Quebra exata no dois pontos
+            // 2. Se for maior que 21 e tiver dois pontos ':', quebra no dois pontos.
             if (textoOriginal.includes(':')) {
                 const indice = textoOriginal.indexOf(':');
                 const primeiraLinha = '• ' + textoOriginal.substring(0, indice + 1);
@@ -314,19 +284,21 @@
                 let linhas = [primeiraLinha];
                 
                 if (resto.length > 0) {
+                    // O restante é quebrado com limite de 30 caracteres
                     const linhasResto = quebrarTexto(resto, 30);
                     linhas = linhas.concat(linhasResto);
                 }
                 return linhas;
             }
             
-            // 3. Caso geral com 18 (linha 1) e 30 (linhas seguintes)
+            // 3. Caso geral (>21 caracteres, sem ':')
             const palavras = textoComBullet.split(' ');
             let linhas = [];
             let linhaAtual = '';
             let isPrimeiraLinha = true;
 
             palavras.forEach(palavra => {
+                // Primeira linha corta com 16 (+2 do bullet = 18). Próximas com 30.
                 const limite = isPrimeiraLinha ? 18 : 30;
                 
                 if ((linhaAtual + palavra).length > limite && linhaAtual.length > 0) {
@@ -535,6 +507,17 @@
                 const espacamentoContrato = 15; 
                 const espacamentoParagrafo = 8; 
 
+                const corContorno = rgb(0, 0, 0); // Preto para o contorno das letras
+                const espessuraContorno = 0.3; // Contorno bem fino para destacar as palavras
+
+                // Lista de direções para gerar o efeito de contorno/sombra nas letras
+                const offsetsContorno = [
+                    [-espessuraContorno, 0], [espessuraContorno, 0],
+                    [0, -espessuraContorno], [0, espessuraContorno],
+                    [-espessuraContorno, -espessuraContorno], [espessuraContorno, espessuraContorno],
+                    [-espessuraContorno, espessuraContorno], [espessuraContorno, -espessuraContorno]
+                ];
+
                 paragrafosContrato.forEach(paragrafo => {
                     const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito, fontItalico);
 
@@ -547,6 +530,18 @@
                             else if (word.italic) fontToUse = fontItalico;
                             
                             if (word.text.length > 0) {
+                                // 1º Passo: Desenha o contorno da palavra repetindo ela em preto nas bordas
+                                offsetsContorno.forEach(offset => {
+                                    propostaPage.drawText(word.text, {
+                                        x: currentX + offset[0],
+                                        y: yPosContrato + offset[1],
+                                        size: tamanhoContrato,
+                                        font: fontToUse,
+                                        color: corContorno,
+                                    });
+                                });
+
+                                // 2º Passo: Desenha a palavra em branco por cima
                                 propostaPage.drawText(word.text, {
                                     x: currentX,
                                     y: yPosContrato,
@@ -627,7 +622,7 @@
 
             } catch (error) {
                 console.error(error);
-                mostrarStatus('Erro ao gerar o PDF. Verifique os dados inseridos.', 'text-red-500');
+                mostrarStatus('Erro ao gerar o PDF. Verifique se preencheu todos os campos.', 'text-red-500');
             }
         }
 
