@@ -511,6 +511,11 @@
                     ],
                     [
                         { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false, underline: true } 
+                    ],
+                    [
+                        { text: "Levamos nossa aparelhagem de som, ", bold: false },
+                        { text: "uso exclusivo para o uso do show", bold: true },
+                        { text: ". O valor já está incluso no valor do cachê.", bold: false }
                     ]
                 ];
                 
@@ -528,20 +533,6 @@
                 const espacamentoContrato = 15; 
                 const espacamentoParagrafo = 8; 
 
-                const corContorno = rgb(0, 0, 0);
-                
-                // Nova matriz dupla para criar um contorno BEM grosso e sem falhas (círculo externo + interno)
-                const espessuraGrossa = 0.8;
-                const espessuraMedia = 0.4;
-                const offsetsContorno = [
-                    // Camada Externa
-                    [-espessuraGrossa, 0], [espessuraGrossa, 0], [0, -espessuraGrossa], [0, espessuraGrossa],
-                    [-espessuraGrossa, -espessuraGrossa], [espessuraGrossa, espessuraGrossa], [-espessuraGrossa, espessuraGrossa], [espessuraGrossa, -espessuraGrossa],
-                    // Camada Interna (Tapa os "buracos" do serrilhado gerado pelo afastamento)
-                    [-espessuraMedia, 0], [espessuraMedia, 0], [0, -espessuraMedia], [0, espessuraMedia],
-                    [-espessuraMedia, -espessuraMedia], [espessuraMedia, espessuraMedia], [-espessuraMedia, espessuraMedia], [espessuraMedia, -espessuraMedia]
-                ];
-
                 paragrafosContrato.forEach(paragrafo => {
                     const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito, fontItalico);
 
@@ -554,18 +545,6 @@
                             else if (word.italic) fontToUse = fontItalico;
                             
                             if (word.text.length > 0) {
-                                // Desenha toda a camada grossa de sombra/contorno
-                                offsetsContorno.forEach(offset => {
-                                    propostaPage.drawText(word.text, {
-                                        x: currentX + offset[0],
-                                        y: yPosContrato + offset[1],
-                                        size: tamanhoContrato,
-                                        font: fontToUse,
-                                        color: corContorno,
-                                    });
-                                });
-
-                                // Desenha o texto principal em branco por cima
                                 propostaPage.drawText(word.text, {
                                     x: currentX,
                                     y: yPosContrato,
@@ -577,11 +556,10 @@
                                 let wordW = fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
                                 
                                 if (word.underline) {
-                                    // Aumentei um pouco a grossura da linha do sublinhado também (1.2)
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
                                         end: { x: currentX + wordW, y: yPosContrato - 1.5 },
-                                        thickness: 1.2,
+                                        thickness: 0.8,
                                         color: corTexto
                                     });
                                 }
@@ -596,7 +574,7 @@
                                     propostaPage.drawLine({
                                         start: { x: currentX, y: yPosContrato - 1.5 },
                                         end: { x: currentX + spaceW, y: yPosContrato - 1.5 },
-                                        thickness: 1.2,
+                                        thickness: 0.8,
                                         color: corTexto
                                     });
                                 }
@@ -626,17 +604,6 @@
                 
                 const larguraTextoValidade = fontItalico.widthOfTextAtSize(textoValidade, tamanhoValidade);
                 const xPosValidade = larguraPagina - (0.5 * cmParaPt) - larguraTextoValidade;
-
-                // Também adiciona o contorno espesso na validade da proposta
-                offsetsContorno.forEach(offset => {
-                    propostaPage.drawText(textoValidade, {
-                        x: xPosValidade + offset[0], 
-                        y: yPosValidade + offset[1], 
-                        size: tamanhoValidade, 
-                        font: fontItalico, 
-                        color: corContorno,
-                    });
-                });
 
                 propostaPage.drawText(textoValidade, {
                     x: xPosValidade, 
