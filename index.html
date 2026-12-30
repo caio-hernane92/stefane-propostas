@@ -74,11 +74,14 @@
         </div>
 
         <div class="w-full flex gap-2">
-            <button id="visualizarBtn" type="button" class="flex-1 bg-pink-100 text-pink-700 font-bold py-2 px-3 rounded-lg hover:bg-pink-200 transition duration-300 text-sm">
-                Visualizar PDF
+            <button id="visualizarBtn" type="button" class="flex-1 bg-pink-100 text-pink-700 font-bold py-2 px-2 rounded-lg hover:bg-pink-200 transition duration-300 text-xs sm:text-sm">
+                Visualizar
             </button>
-            <button id="gerarBtn" class="flex-1 bg-pink-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed text-sm" disabled>
+            <button id="gerarBtn" class="flex-1 bg-pink-600 text-white font-bold py-2 px-2 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed text-xs sm:text-sm" disabled>
                 Gerar PDF
+            </button>
+            <button id="whatsAppInicialBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2 px-2 rounded-lg hover:bg-green-700 transition duration-300 text-xs sm:text-sm">
+                WhatsApp
             </button>
         </div>
 
@@ -186,6 +189,7 @@
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
         const visualizarBtn = document.getElementById('visualizarBtn');
+        const whatsAppInicialBtn = document.getElementById('whatsAppInicialBtn');
         const limparBtn = document.getElementById('limparBtn');
         const statusMsg = document.getElementById('statusMsg');
         const investimentoInput = document.getElementById('investimentoInput');
@@ -591,25 +595,65 @@
             link.click();
         }
 
-        function abrirWhatsAppProposta(dados) {
+        async function enviarPorWhatsAppDireto() {
+            const registro = montarRegistroDoFormulario();
+            if (!registro) return;
+
+            mostrarStatus('Preparando PDF para WhatsApp...', 'text-blue-500');
+            try {
+                const blob = await montarPdfBlob(registro);
+                ultimaProposta = registro;
+                ultimoPdfBlob = blob;
+                await salvarPropostaNoHistorico(registro);
+                acoesPosGeracao.classList.remove('hidden');
+
+                const file = new File([blob], registro.nomeArquivo, { type: 'application/pdf' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            title: `Proposta Comercial - ${registro.nomeCliente}`,
+                            text: montarMensagemWhatsApp(registro),
+                            files: [file]
+                        });
+                        mostrarStatus('Proposta enviada!', 'text-green-500');
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') {
+                            statusMsg.classList.add('hidden');
+                            return;
+                        }
+                    }
+                }
+                // Fallback (ex.: desktop): baixa o PDF e abre o WhatsApp com o texto pronto
+                baixarBlob(blob, registro.nomeArquivo);
+                abrirWhatsAppProposta(registro);
+                mostrarStatus('PDF baixado! No WhatsApp, anexe o arquivo baixado.', 'text-green-600');
+            } catch (error) {
+                console.error(error);
+                mostrarStatus('Erro ao preparar o PDF para WhatsApp.', 'text-red-500');
+            }
+        }
+
+        function montarMensagemWhatsApp(dados) {
             const detalhesEvento = [
                 dados.dataEvento ? `Data do evento: ${dados.dataEvento}` : '',
                 dados.localEvento ? `Local: ${dados.localEvento}` : ''
             ].filter(Boolean).join('\n');
 
-            const mensagem = [
+            return [
                 `Olá, ${dados.nomeCliente}! Tudo bem?`,
                 ``,
                 `Segue a proposta comercial para apresentação da cantora *Stefane Albuquerque*:`,
                 `• Formato: *${dados.tipo}* (${dados.tempoShow}h de show)`,
                 `• Investimento: *R$ ${dados.investimento}*`,
                 detalhesEvento,
-                `• Validade da proposta: ${dados.dataValidade}`,
                 ``,
                 `Fico à disposição para tirarmos qualquer dúvida e confirmarmos a data!`
             ].filter(Boolean).join('\n');
+        }
 
-            window.open(`https://wa.me/?text=${encodeURIComponent(mensagem)}`, '_blank');
+        function abrirWhatsAppProposta(dados) {
+            window.open(`https://wa.me/?text=${encodeURIComponent(montarMensagemWhatsApp(dados))}`, '_blank');
         }
 
         async function compartilharPdfBlob(blob, dados) {
@@ -965,6 +1009,7 @@
 
         // === AÇÕES DE PRÉ-VISUALIZAÇÃO E COMPARTILHAMENTO ===
         visualizarBtn.addEventListener('click', visualizarPDF);
+        whatsAppInicialBtn.addEventListener('click', enviarPorWhatsAppDireto);
         fecharPreviewBtn.addEventListener('click', () => previewModal.classList.add('hidden'));
         previewModal.addEventListener('click', (e) => {
             if (e.target === previewModal) previewModal.classList.add('hidden');
@@ -984,7 +1029,8 @@
             if (ultimoPdfBlob && ultimaProposta) compartilharPdfBlob(ultimoPdfBlob, ultimaProposta);
         });
         whatsAppUltimaBtn.addEventListener('click', () => {
-            if (ultimaProposta) abrirWhatsAppProposta(ultimaProposta);
+            if (ultimoPdfBlob && ultimaProposta) compartilharPdfBlob(ultimoPdfBlob, ultimaProposta);
+            else if (ultimaProposta) abrirWhatsAppProposta(ultimaProposta);
         });
         compartilharUltimaBtn.addEventListener('click', () => {
             if (ultimoPdfBlob && ultimaProposta) compartilharPdfBlob(ultimoPdfBlob, ultimaProposta);
