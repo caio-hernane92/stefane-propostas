@@ -78,7 +78,7 @@
                 <button id="fecharHistoricoBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
             </div>
             <div class="p-4 border-b border-gray-100">
-                <input type="text" id="buscaHistoricoInput" placeholder="Buscar por cliente ou modelo..." class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                <input type="text" id="buscaHistoricoInput" placeholder="Buscar por nome do cliente ou data (ex.: 30/12/2026)..." class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
             </div>
             <div id="listaHistorico" class="p-4 overflow-y-auto flex-1 space-y-3 bg-gray-50">
                 <p class="text-center text-gray-400 text-sm py-8">Nenhuma proposta gerada ainda.</p>
@@ -519,7 +519,9 @@
                 [
                     { text: "Prezado(a) ", bold: false },
                     { text: nomeCliente, bold: true },
-                    { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
+                    { text: ", em ", bold: false },
+                    { text: dataEmissao, bold: true },
+                    { text: " apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
                     { text: "Stefane Albuquerque", bold: true },
                     { text: ". O show tem duração de ", bold: false },
                     { text: `${tempoShow}`, bold: true },
@@ -553,14 +555,14 @@
             const tamanhoContrato = Math.max(11, Math.min(13.5, larguraPagina * 0.0195));
             const espLinhaContrato = tamanhoContrato * 1.4;
             const espParagrafo = tamanhoContrato * 0.65;
-            const tamanhoLabel = Math.max(9.5, tamanhoContrato * 0.8);
+            const tamanhoTituloCard1 = tamanhoContrato + 3;
 
             // Calcula altura exata do Card 1
             const blocosLinhas = paragrafosContrato.map(p =>
                 processarTextoMisto(p, larguraTextoUtil, tamanhoContrato, fontNormal, fontNegrito, fontItalico)
             );
             const totalLinhasCard1 = blocosLinhas.reduce((acc, linhas) => acc + linhas.length, 0);
-            const alturaCard1 = paddingY * 2 + tamanhoLabel + 10 + (totalLinhasCard1 * espLinhaContrato) + ((blocosLinhas.length - 1) * espParagrafo);
+            const alturaCard1 = paddingY * 2 + tamanhoTituloCard1 + 10 + (totalLinhasCard1 * espLinhaContrato) + ((blocosLinhas.length - 1) * espParagrafo);
 
             propostaPage.drawRectangle({
                 x: margemX,
@@ -579,15 +581,15 @@
                 color: corRosa,
             });
 
-            let textoY = cursorY - paddingY - tamanhoLabel + 2;
+            let textoY = cursorY - paddingY - tamanhoTituloCard1 + 2;
             propostaPage.drawText('DETALHES DA APRESENTAÇÃO', {
                 x: margemX + paddingX,
                 y: textoY,
-                size: tamanhoLabel,
+                size: tamanhoTituloCard1,
                 font: fontNegrito,
                 color: corRosa,
             });
-            textoY -= (tamanhoLabel + 12);
+            textoY -= (tamanhoTituloCard1 + 10);
 
             blocosLinhas.forEach(linhasDoParagrafo => {
                 linhasDoParagrafo.forEach(linha => {
@@ -618,16 +620,21 @@
 
             cursorY -= (alturaCard1 + 0.55 * cmParaPt);
 
-            // === CARD 2: FORMATO E ENTREGAS ===
-            const tamanhoEntrega = Math.max(13, Math.min(18, larguraPagina * 0.026));
-            const espLinhaEntrega = tamanhoEntrega * 1.45;
-            const linhasEntregasCalculadas = [];
-            (entregas || []).forEach(textoOriginal => {
-                const quebradas = quebrarTextoEntregas(textoOriginal);
-                quebradas.forEach(l => linhasEntregasCalculadas.push(l));
+            // === CARD 2: FORMATO DO SHOW (UMA LINHA ÚNICA POR ITEM) ===
+            const tamanhoEntregaBase = Math.max(13, Math.min(17, larguraPagina * 0.024));
+            const tamanhoTituloCard2 = tamanhoEntregaBase + 3;
+            const itensEntregas = (entregas || []).map(item => {
+                const textoLimpo = String(item).replace(/\s+/g, ' ').replace(/^•\s*/, '').trim();
+                let tamanhoItem = tamanhoEntregaBase;
+                const larguraMaxItem = larguraTextoUtil - 16;
+                while (tamanhoItem > 10 && fontNegrito.widthOfTextAtSize(textoLimpo, tamanhoItem) > larguraMaxItem) {
+                    tamanhoItem -= 0.5;
+                }
+                return { texto: textoLimpo, tamanho: tamanhoItem };
             });
 
-            const alturaCard2 = paddingY * 2 + tamanhoLabel + 12 + Math.max(1, linhasEntregasCalculadas.length) * espLinhaEntrega;
+            const espLinhaEntrega = tamanhoEntregaBase * 1.45;
+            const alturaCard2 = paddingY * 2 + tamanhoTituloCard2 + 12 + Math.max(1, itensEntregas.length) * espLinhaEntrega;
 
             propostaPage.drawRectangle({
                 x: margemX,
@@ -645,29 +652,28 @@
                 color: corRosa,
             });
 
-            let entregasY = cursorY - paddingY - tamanhoLabel + 2;
-            propostaPage.drawText('FORMATO DO SHOW E ENTREGAS', {
+            let entregasY = cursorY - paddingY - tamanhoTituloCard2 + 2;
+            propostaPage.drawText('FORMATO DO SHOW', {
                 x: margemX + paddingX,
                 y: entregasY,
-                size: tamanhoLabel,
+                size: tamanhoTituloCard2,
                 font: fontNegrito,
                 color: corRosa,
             });
-            entregasY -= (tamanhoLabel + 14);
+            entregasY -= (tamanhoTituloCard2 + 12);
 
-            linhasEntregasCalculadas.forEach(linha => {
-                const textoLimpo = linha.replace(/^•\s*/, '');
+            itensEntregas.forEach(item => {
                 propostaPage.drawText('•', {
                     x: margemX + paddingX,
                     y: entregasY,
-                    size: tamanhoEntrega,
+                    size: item.tamanho,
                     font: fontNegrito,
                     color: corRosa,
                 });
-                propostaPage.drawText(textoLimpo, {
+                propostaPage.drawText(item.texto, {
                     x: margemX + paddingX + 14,
                     y: entregasY,
-                    size: tamanhoEntrega,
+                    size: item.tamanho,
                     font: fontNegrito,
                     color: corPreto,
                 });
@@ -679,8 +685,10 @@
             // === CARD 3: INVESTIMENTO (DESTAQUE) ===
             const tamanhoValor = Math.max(28, Math.min(44, larguraPagina * 0.068));
             const tamanhoExtenso = Math.max(11, Math.min(15, larguraPagina * 0.022));
-            const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-            const alturaCard3 = paddingY * 2 + tamanhoLabel + 10 + tamanhoValor + 8 + tamanhoExtenso;
+            const tamanhoTituloCard3 = tamanhoExtenso + 3;
+            const textoPorExtensoRaw = String(numeroParaExtensoReais(valorInvestimento)).trim();
+            const textoExtensoFmt = textoPorExtensoRaw.startsWith('(') ? textoPorExtensoRaw : `(${textoPorExtensoRaw})`;
+            const alturaCard3 = paddingY * 2 + tamanhoTituloCard3 + 10 + tamanhoValor + 8 + tamanhoExtenso;
 
             propostaPage.drawRectangle({
                 x: margemX,
@@ -696,12 +704,12 @@
                 return margemX + (larguraCard - w) / 2;
             };
 
-            let investY = cursorY - paddingY - tamanhoLabel + 2;
+            let investY = cursorY - paddingY - tamanhoTituloCard3 + 2;
             const labelInvest = 'INVESTIMENTO TOTAL';
             propostaPage.drawText(labelInvest, {
-                x: investCenterX(labelInvest, fontNegrito, tamanhoLabel),
+                x: investCenterX(labelInvest, fontNegrito, tamanhoTituloCard3),
                 y: investY,
-                size: tamanhoLabel,
+                size: tamanhoTituloCard3,
                 font: fontNegrito,
                 color: rgb(1, 0.88, 0.93),
             });
@@ -717,7 +725,6 @@
             });
 
             investY -= (tamanhoExtenso + 8);
-            const textoExtensoFmt = `(${textoPorExtenso})`;
             propostaPage.drawText(textoExtensoFmt, {
                 x: investCenterX(textoExtensoFmt, fontItalico, tamanhoExtenso),
                 y: investY,
@@ -726,9 +733,9 @@
                 color: corBranco,
             });
 
-            // === RODAPÉ (À esquerda para não colidir com a logo ST no canto inferior direito) ===
+            // === RODAPÉ (Sem data de emissão; à esquerda para não colidir com a logo ST) ===
             const tamanhoRodape = Math.max(9.5, larguraPagina * 0.0145);
-            const textoRodape = `Emitida em: ${dataEmissao}   |   Proposta válida até: ${dataValidade}`;
+            const textoRodape = `Proposta válida até: ${dataValidade}`;
             propostaPage.drawText(textoRodape, {
                 x: margemX,
                 y: 0.7 * cmParaPt,
@@ -779,6 +786,7 @@
             const termo = filtro.trim().toLowerCase();
             const lista = lerHistorico().filter(item =>
                 item.nomeCliente.toLowerCase().includes(termo) ||
+                item.dataEmissao.toLowerCase().includes(termo) ||
                 item.tipo.toLowerCase().includes(termo)
             );
 
