@@ -56,12 +56,33 @@
             Gerar PDF
         </button>
 
+        <button id="abrirHistoricoBtn" type="button" class="mt-3 w-full bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 transition duration-300 flex items-center justify-center gap-2 text-sm">
+            <span>Consultar Propostas Geradas</span>
+            <span id="contadorHistorico" class="bg-pink-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
 
         <!-- Rodapé do formulário atualizado com símbolo ® -->
         <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between items-center w-full text-[10px] text-gray-400">
             <span class="text-left">Todos os direitos reservados &reg;</span>
             <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
+        </div>
+    </div>
+
+    <!-- Modal de Histórico de Propostas -->
+    <div id="historicoModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-pink-50">
+                <h2 class="text-lg font-bold text-pink-700">Propostas Geradas</h2>
+                <button id="fecharHistoricoBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
+            </div>
+            <div class="p-4 border-b border-gray-100">
+                <input type="text" id="buscaHistoricoInput" placeholder="Buscar por cliente ou modelo..." class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+            <div id="listaHistorico" class="p-4 overflow-y-auto flex-1 space-y-3 bg-gray-50">
+                <p class="text-center text-gray-400 text-sm py-8">Nenhuma proposta gerada ainda.</p>
+            </div>
         </div>
     </div>
 
@@ -408,223 +429,36 @@
 
             try {
                 const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
+                const agora = new Date();
+                const dataEmissao = `${String(agora.getDate()).padStart(2, '0')}/${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
+                const dataArquivo = `${String(agora.getDate()).padStart(2, '0')}-${String(agora.getMonth() + 1).padStart(2, '0')}-${agora.getFullYear()}`;
+                const dataValidadeObj = new Date(agora);
+                dataValidadeObj.setDate(dataValidadeObj.getDate() + 20);
+                const dataValidade = `${String(dataValidadeObj.getDate()).padStart(2, '0')}/${String(dataValidadeObj.getMonth() + 1).padStart(2, '0')}/${dataValidadeObj.getFullYear()}`;
 
-                const urlTemplate = './template_limpo.pdf';
-                const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
-                const pdfDoc = await PDFDocument.load(existingPdfBytes);
-                
-                const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-                const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique); 
-                const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica); 
-                
-                const pages = pdfDoc.getPages();
-                const propostaPage = pages[4]; 
-                
-                const alturaPagina = propostaPage.getHeight(); 
-                const larguraPagina = propostaPage.getWidth();
+                const nomeSanitizado = nomeCliente
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-zA-Z0-9\s]/g, '')
+                    .trim()
+                    .replace(/\s+/g, '_');
+                const nomeArquivo = `Proposta_Comercial_${nomeSanitizado}_${dataArquivo}.pdf`;
 
-                const cmParaPt = 28.3465;
-                const corTexto = rgb(1, 1, 1); 
-                
-                // === ENTREGAS ===
-                const xPosEntregas = 8 * cmParaPt; 
-                let yPosEntregas = alturaPagina - (15 * cmParaPt); 
+                const registro = {
+                    id: Date.now().toString(),
+                    nomeCliente,
+                    tempoShow,
+                    tipo: tipoSelecionado,
+                    entregas: entregasParaInserir.map(item => item.entrega),
+                    investimento: valorInvestimento,
+                    observacao,
+                    dataEmissao,
+                    dataValidade,
+                    nomeArquivo
+                };
 
-                entregasParaInserir.forEach(item => {
-                    const textoOriginal = item.entrega;
-                    const tamanhoEntregas = textoOriginal.length > 18 ? 23 : 26;
-                    
-                    const linhasDeTexto = quebrarTextoEntregas(textoOriginal);
-                    
-                    linhasDeTexto.forEach(linha => {
-                        propostaPage.drawText(linha, {
-                            x: xPosEntregas,
-                            y: yPosEntregas,
-                            size: tamanhoEntregas,
-                            font: fontNegrito,
-                            color: corTexto,
-                        });
-                        
-                        const espacamentoLinha = tamanhoEntregas === 23 ? 26 : 30;
-                        yPosEntregas -= espacamentoLinha; 
-                    });
-                    
-                    yPosEntregas -= 10; 
-                });
-
-                // === INVESTIMENTO (NÚMERO) ===
-                const tamanhoInvestimento = 50; 
-                const xPosInvestimento = 9.5 * cmParaPt; 
-                const yPosInvestimento = alturaPagina - (23.6 * cmParaPt); 
-                
-                const textoDinheiro = `R$ ${valorInvestimento}`;
-                
-                propostaPage.drawText(textoDinheiro, {
-                    x: xPosInvestimento,
-                    y: yPosInvestimento, 
-                    size: tamanhoInvestimento,
-                    font: fontNegrito,
-                    color: corTexto,
-                });
-
-                // === INVESTIMENTO (TEXTO POR EXTENSO) ===
-                const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
-                const tamanhoExtenso = 18; 
-                const xPosExtenso = 8 * cmParaPt; 
-                let yPosExtenso = yPosInvestimento - (1.2 * cmParaPt); 
-                
-                const linhasExtenso = quebrarTexto(textoPorExtenso, 42); 
-
-                linhasExtenso.forEach(linha => {
-                    propostaPage.drawText(linha, {
-                        x: xPosExtenso, 
-                        y: yPosExtenso, 
-                        size: tamanhoExtenso,
-                        font: fontItalico, 
-                        color: corTexto,
-                    });
-                    yPosExtenso -= 20; 
-                });
-
-                // === TEXTO DE CONTRATO ===
-                const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
-                const textoHoras = (tempoShow === "1" || tempoShow === "1,0" || tempoShow === "1.0") ? " hora" : " horas";
-
-                const paragrafosContrato = [
-                    [
-                        { text: "Prezado(a) ", bold: false },
-                        { text: nomeCliente, bold: true }, 
-                        { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
-                        { text: "Stefane Albuquerque", bold: true }, 
-                        { text: ". O show tem duração de ", bold: false },
-                        { text: tempoShow, bold: true }, 
-                        { text: ` (${tempoShowExtenso})`, italic: true, bold: false }, 
-                        { text: textoHoras, bold: true }, 
-                        { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
-                    ],
-                    [
-                        { text: "Para assegurar a data, visto que nossa disponibilidade de agenda para este período encontra-se extremamente limitada, trabalhamos com ", bold: false },
-                        { text: "50% de sinal no ato do fechamento", bold: true }, 
-                        { text: ".", bold: false }
-                    ],
-                    [
-                        { text: "Os 50% restantes ", bold: false },
-                        { text: "devem ser quitados", bold: true }, 
-                        { text: " impreterivelmente até ", bold: false },
-                        { text: "24 horas", bold: true }, 
-                        { text: " antes do evento.", bold: false }
-                    ],
-                    [
-                        { text: "A reserva no calendário da artista só é efetivada após a assinatura do contrato ou confirmação deste sinal.", bold: false, underline: true } 
-                    ],
-                    [
-                        { text: "Levamos nossa aparelhagem de som, ", bold: false },
-                        { text: "uso exclusivo para o uso do show", bold: true },
-                        { text: ". O valor já está incluso no valor do cachê.", bold: false }
-                    ]
-                ];
-                
-                if (observacao) {
-                    paragrafosContrato.push([
-                        { text: "Obs.: ", bold: true },
-                        { text: observacao, bold: false }
-                    ]);
-                }
-
-                const tamanhoContrato = 12; 
-                const xPosContrato = 7.5 * cmParaPt;
-                const limiteLargura = 12.5 * cmParaPt; 
-                let yPosContrato = alturaPagina - (2 * cmParaPt); 
-                const espacamentoContrato = 15; 
-                const espacamentoParagrafo = 8; 
-
-                paragrafosContrato.forEach(paragrafo => {
-                    const linhasDoParagrafo = processarTextoMisto(paragrafo, limiteLargura, tamanhoContrato, fontNormal, fontNegrito, fontItalico);
-
-                    linhasDoParagrafo.forEach(linha => {
-                        let currentX = xPosContrato;
-                        
-                        linha.forEach(word => {
-                            let fontToUse = fontNormal;
-                            if (word.bold) fontToUse = fontNegrito;
-                            else if (word.italic) fontToUse = fontItalico;
-                            
-                            if (word.text.length > 0) {
-                                propostaPage.drawText(word.text, {
-                                    x: currentX,
-                                    y: yPosContrato,
-                                    size: tamanhoContrato,
-                                    font: fontToUse,
-                                    color: corTexto,
-                                });
-                                
-                                let wordW = fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
-                                
-                                if (word.underline) {
-                                    propostaPage.drawLine({
-                                        start: { x: currentX, y: yPosContrato - 1.5 },
-                                        end: { x: currentX + wordW, y: yPosContrato - 1.5 },
-                                        thickness: 0.8,
-                                        color: corTexto
-                                    });
-                                }
-                                
-                                currentX += wordW;
-                            }
-                            
-                            if (word.hasSpaceAfter) {
-                                let spaceW = fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
-                                
-                                if (word.underline) {
-                                    propostaPage.drawLine({
-                                        start: { x: currentX, y: yPosContrato - 1.5 },
-                                        end: { x: currentX + spaceW, y: yPosContrato - 1.5 },
-                                        thickness: 0.8,
-                                        color: corTexto
-                                    });
-                                }
-                                
-                                currentX += spaceW;
-                            }
-                        });
-                        
-                        yPosContrato -= espacamentoContrato; 
-                    });
-                    
-                    yPosContrato -= espacamentoParagrafo; 
-                });
-
-                // === VALIDADE DA PROPOSTA ===
-                const dataHoje = new Date();
-                dataHoje.setDate(dataHoje.getDate() + 20);
-                
-                const dia = String(dataHoje.getDate()).padStart(2, '0');
-                const mes = String(dataHoje.getMonth() + 1).padStart(2, '0');
-                const ano = dataHoje.getFullYear();
-                const validadeFormatada = `${dia}/${mes}/${ano}`;
-                
-                const textoValidade = `Essa proposta é valida até: ${validadeFormatada}`;
-                const tamanhoValidade = tamanhoContrato - 2; 
-                const yPosValidade = 0.5 * cmParaPt; 
-                
-                const larguraTextoValidade = fontItalico.widthOfTextAtSize(textoValidade, tamanhoValidade);
-                const xPosValidade = larguraPagina - (0.5 * cmParaPt) - larguraTextoValidade;
-
-                propostaPage.drawText(textoValidade, {
-                    x: xPosValidade, 
-                    y: yPosValidade, 
-                    size: tamanhoValidade, 
-                    font: fontItalico, 
-                    color: corTexto,
-                });
-
-                // Salva e faz download
-                const pdfBytes = await pdfDoc.save();
-                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = `Midia_Kit_Stefane_${tipoSelecionado.replace(/\s+/g, '_')}.pdf`;
-                link.click();
+                await montarEBaixarPDF(registro);
+                salvarPropostaNoHistorico(registro);
 
                 mostrarStatus('PDF gerado com sucesso!', 'text-green-500');
 
@@ -633,6 +467,402 @@
                 mostrarStatus('Erro ao gerar o PDF. Verifique se preencheu todos os campos.', 'text-red-500');
             }
         }
+
+        async function montarEBaixarPDF(dados) {
+            const {
+                nomeCliente,
+                tempoShow,
+                entregas,
+                investimento: valorInvestimento,
+                observacao,
+                dataEmissao,
+                dataValidade,
+                nomeArquivo
+            } = dados;
+
+            const urlTemplate = './template_limpo.pdf';
+            const existingPdfBytes = await fetch(urlTemplate).then(res => res.arrayBuffer());
+            const pdfDoc = await PDFDocument.load(existingPdfBytes);
+
+            const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+            const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            const pages = pdfDoc.getPages();
+            const propostaPage = pages[4];
+
+            const alturaPagina = propostaPage.getHeight();
+            const larguraPagina = propostaPage.getWidth();
+            const cmParaPt = 28.3465;
+
+            // Paleta alinhada às páginas 2, 3 e 4 do template
+            const corBranco = rgb(1, 1, 1);
+            const corPreto = rgb(0.11, 0.11, 0.13);
+            const corCinza = rgb(0.32, 0.34, 0.38);
+            const corRosa = rgb(0.86, 0.15, 0.47); // #db2777
+
+            const margemX = 1.4 * cmParaPt;
+            const larguraCard = larguraPagina - (2 * margemX);
+            const paddingX = 0.7 * cmParaPt;
+            const paddingY = 0.55 * cmParaPt;
+            const larguraTextoUtil = larguraCard - (2 * paddingX);
+
+            // A faixa branca com o título "PROPOSTA COMERCIAL" ocupa ~24% do topo.
+            // Iniciamos os cards com folga dentro da área rosa.
+            let cursorY = alturaPagina * 0.725;
+
+            // === CARD 1: APRESENTAÇÃO E CONDIÇÕES ===
+            const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
+            const textoHoras = (tempoShow === "1" || tempoShow === "1,0" || tempoShow === "1.0") ? "hora" : "horas";
+
+            const paragrafosContrato = [
+                [
+                    { text: "Prezado(a) ", bold: false },
+                    { text: nomeCliente, bold: true },
+                    { text: ", apresentamos a proposta oficial para a apresentação da cantora ", bold: false },
+                    { text: "Stefane Albuquerque", bold: true },
+                    { text: ". O show tem duração de ", bold: false },
+                    { text: `${tempoShow}`, bold: true },
+                    { text: ` (${tempoShowExtenso})`, italic: true, bold: false },
+                    { text: ` ${textoHoras}`, bold: true },
+                    { text: ", entregando uma performance de alto padrão para o seu evento.", bold: false }
+                ],
+                [
+                    { text: "Pagamento: ", bold: true },
+                    { text: "50% de sinal no ato do fechamento e os 50% restantes quitados impreterivelmente até ", bold: false },
+                    { text: "24 horas antes do evento", bold: true },
+                    { text: ".", bold: false }
+                ],
+                [
+                    { text: "Reserva de data: ", bold: true },
+                    { text: "efetivada exclusivamente após a assinatura do contrato ou confirmação do sinal.", bold: false }
+                ],
+                [
+                    { text: "Estrutura de som: ", bold: true },
+                    { text: "levamos aparelhagem própria de uso exclusivo do show, já inclusa no valor do cachê.", bold: false }
+                ]
+            ];
+
+            if (observacao) {
+                paragrafosContrato.push([
+                    { text: "Observação: ", bold: true },
+                    { text: observacao, bold: false }
+                ]);
+            }
+
+            const tamanhoContrato = Math.max(11, Math.min(13.5, larguraPagina * 0.0195));
+            const espLinhaContrato = tamanhoContrato * 1.4;
+            const espParagrafo = tamanhoContrato * 0.65;
+            const tamanhoLabel = Math.max(9.5, tamanhoContrato * 0.8);
+
+            // Calcula altura exata do Card 1
+            const blocosLinhas = paragrafosContrato.map(p =>
+                processarTextoMisto(p, larguraTextoUtil, tamanhoContrato, fontNormal, fontNegrito, fontItalico)
+            );
+            const totalLinhasCard1 = blocosLinhas.reduce((acc, linhas) => acc + linhas.length, 0);
+            const alturaCard1 = paddingY * 2 + tamanhoLabel + 10 + (totalLinhasCard1 * espLinhaContrato) + ((blocosLinhas.length - 1) * espParagrafo);
+
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCard1,
+                width: larguraCard,
+                height: alturaCard1,
+                color: corBranco,
+                opacity: 0.96,
+            });
+            // Barra lateral rosa de destaque
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCard1,
+                width: 6,
+                height: alturaCard1,
+                color: corRosa,
+            });
+
+            let textoY = cursorY - paddingY - tamanhoLabel + 2;
+            propostaPage.drawText('DETALHES DA APRESENTAÇÃO', {
+                x: margemX + paddingX,
+                y: textoY,
+                size: tamanhoLabel,
+                font: fontNegrito,
+                color: corRosa,
+            });
+            textoY -= (tamanhoLabel + 12);
+
+            blocosLinhas.forEach(linhasDoParagrafo => {
+                linhasDoParagrafo.forEach(linha => {
+                    let currentX = margemX + paddingX;
+                    linha.forEach(word => {
+                        let fontToUse = fontNormal;
+                        if (word.bold) fontToUse = fontNegrito;
+                        else if (word.italic) fontToUse = fontItalico;
+
+                        if (word.text.length > 0) {
+                            propostaPage.drawText(word.text, {
+                                x: currentX,
+                                y: textoY,
+                                size: tamanhoContrato,
+                                font: fontToUse,
+                                color: word.bold ? corPreto : corCinza,
+                            });
+                            currentX += fontToUse.widthOfTextAtSize(word.text, tamanhoContrato);
+                        }
+                        if (word.hasSpaceAfter) {
+                            currentX += fontToUse.widthOfTextAtSize(' ', tamanhoContrato);
+                        }
+                    });
+                    textoY -= espLinhaContrato;
+                });
+                textoY -= espParagrafo;
+            });
+
+            cursorY -= (alturaCard1 + 0.55 * cmParaPt);
+
+            // === CARD 2: FORMATO E ENTREGAS ===
+            const tamanhoEntrega = Math.max(13, Math.min(18, larguraPagina * 0.026));
+            const espLinhaEntrega = tamanhoEntrega * 1.45;
+            const linhasEntregasCalculadas = [];
+            (entregas || []).forEach(textoOriginal => {
+                const quebradas = quebrarTextoEntregas(textoOriginal);
+                quebradas.forEach(l => linhasEntregasCalculadas.push(l));
+            });
+
+            const alturaCard2 = paddingY * 2 + tamanhoLabel + 12 + Math.max(1, linhasEntregasCalculadas.length) * espLinhaEntrega;
+
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCard2,
+                width: larguraCard,
+                height: alturaCard2,
+                color: corBranco,
+                opacity: 0.96,
+            });
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCard2,
+                width: 6,
+                height: alturaCard2,
+                color: corRosa,
+            });
+
+            let entregasY = cursorY - paddingY - tamanhoLabel + 2;
+            propostaPage.drawText('FORMATO DO SHOW E ENTREGAS', {
+                x: margemX + paddingX,
+                y: entregasY,
+                size: tamanhoLabel,
+                font: fontNegrito,
+                color: corRosa,
+            });
+            entregasY -= (tamanhoLabel + 14);
+
+            linhasEntregasCalculadas.forEach(linha => {
+                const textoLimpo = linha.replace(/^•\s*/, '');
+                propostaPage.drawText('•', {
+                    x: margemX + paddingX,
+                    y: entregasY,
+                    size: tamanhoEntrega,
+                    font: fontNegrito,
+                    color: corRosa,
+                });
+                propostaPage.drawText(textoLimpo, {
+                    x: margemX + paddingX + 14,
+                    y: entregasY,
+                    size: tamanhoEntrega,
+                    font: fontNegrito,
+                    color: corPreto,
+                });
+                entregasY -= espLinhaEntrega;
+            });
+
+            cursorY -= (alturaCard2 + 0.55 * cmParaPt);
+
+            // === CARD 3: INVESTIMENTO (DESTAQUE) ===
+            const tamanhoValor = Math.max(28, Math.min(44, larguraPagina * 0.068));
+            const tamanhoExtenso = Math.max(11, Math.min(15, larguraPagina * 0.022));
+            const textoPorExtenso = numeroParaExtensoReais(valorInvestimento);
+            const alturaCard3 = paddingY * 2 + tamanhoLabel + 10 + tamanhoValor + 8 + tamanhoExtenso;
+
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCard3,
+                width: larguraCard,
+                height: alturaCard3,
+                color: corRosa,
+                opacity: 0.96,
+            });
+
+            const investCenterX = (texto, font, size) => {
+                const w = font.widthOfTextAtSize(texto, size);
+                return margemX + (larguraCard - w) / 2;
+            };
+
+            let investY = cursorY - paddingY - tamanhoLabel + 2;
+            const labelInvest = 'INVESTIMENTO TOTAL';
+            propostaPage.drawText(labelInvest, {
+                x: investCenterX(labelInvest, fontNegrito, tamanhoLabel),
+                y: investY,
+                size: tamanhoLabel,
+                font: fontNegrito,
+                color: rgb(1, 0.88, 0.93),
+            });
+
+            investY -= (tamanhoValor + 6);
+            const textoDinheiro = `R$ ${valorInvestimento}`;
+            propostaPage.drawText(textoDinheiro, {
+                x: investCenterX(textoDinheiro, fontNegrito, tamanhoValor),
+                y: investY,
+                size: tamanhoValor,
+                font: fontNegrito,
+                color: corBranco,
+            });
+
+            investY -= (tamanhoExtenso + 8);
+            const textoExtensoFmt = `(${textoPorExtenso})`;
+            propostaPage.drawText(textoExtensoFmt, {
+                x: investCenterX(textoExtensoFmt, fontItalico, tamanhoExtenso),
+                y: investY,
+                size: tamanhoExtenso,
+                font: fontItalico,
+                color: corBranco,
+            });
+
+            // === RODAPÉ (À esquerda para não colidir com a logo ST no canto inferior direito) ===
+            const tamanhoRodape = Math.max(9.5, larguraPagina * 0.0145);
+            const textoRodape = `Emitida em: ${dataEmissao}   |   Proposta válida até: ${dataValidade}`;
+            propostaPage.drawText(textoRodape, {
+                x: margemX,
+                y: 0.7 * cmParaPt,
+                size: tamanhoRodape,
+                font: fontItalico,
+                color: corBranco,
+            });
+
+            // Salva e faz download
+            const pdfBytes = await pdfDoc.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = nomeArquivo;
+            link.click();
+        }
+
+        // === HISTÓRICO DE PROPOSTAS (localStorage) ===
+        const STORAGE_KEY = 'stefane_propostas_historico';
+        const abrirHistoricoBtn = document.getElementById('abrirHistoricoBtn');
+        const fecharHistoricoBtn = document.getElementById('fecharHistoricoBtn');
+        const historicoModal = document.getElementById('historicoModal');
+        const listaHistorico = document.getElementById('listaHistorico');
+        const contadorHistorico = document.getElementById('contadorHistorico');
+        const buscaHistoricoInput = document.getElementById('buscaHistoricoInput');
+
+        function lerHistorico() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function atualizarContadorHistorico() {
+            contadorHistorico.textContent = lerHistorico().length;
+        }
+
+        function salvarPropostaNoHistorico(registro) {
+            const lista = lerHistorico();
+            lista.unshift(registro);
+            // Mantém até 100 propostas recentes
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 100)));
+            atualizarContadorHistorico();
+        }
+
+        function renderizarHistorico(filtro = '') {
+            const termo = filtro.trim().toLowerCase();
+            const lista = lerHistorico().filter(item =>
+                item.nomeCliente.toLowerCase().includes(termo) ||
+                item.tipo.toLowerCase().includes(termo)
+            );
+
+            if (lista.length === 0) {
+                listaHistorico.innerHTML = '<p class="text-center text-gray-400 text-sm py-8">Nenhuma proposta encontrada.</p>';
+                return;
+            }
+
+            listaHistorico.innerHTML = lista.map(item => `
+                <div class="bg-white border border-gray-200 rounded-lg p-3 shadow-sm">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <p class="font-bold text-gray-800 text-sm">${item.nomeCliente}</p>
+                            <p class="text-xs text-pink-600 font-semibold">${item.tipo} &bull; ${item.tempoShow}h</p>
+                        </div>
+                        <span class="font-bold text-pink-700 text-sm whitespace-nowrap">R$ ${item.investimento}</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-1">Emitida em ${item.dataEmissao} &bull; Válida até ${item.dataValidade}</p>
+                    ${item.observacao ? `<p class="text-xs text-gray-500 mt-1 italic">Obs.: ${item.observacao}</p>` : ''}
+                    <div class="mt-3 flex gap-2">
+                        <button type="button" data-acao="baixar" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-xs font-bold py-1.5 px-2 rounded hover:bg-pink-700 transition">Baixar PDF</button>
+                        <button type="button" data-acao="carregar" data-id="${item.id}" class="flex-1 bg-gray-100 text-gray-700 text-xs font-semibold py-1.5 px-2 rounded hover:bg-gray-200 transition">Carregar</button>
+                        <button type="button" data-acao="excluir" data-id="${item.id}" class="bg-red-50 text-red-600 text-xs font-semibold py-1.5 px-2.5 rounded hover:bg-red-100 transition">Excluir</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        abrirHistoricoBtn.addEventListener('click', () => {
+            buscaHistoricoInput.value = '';
+            renderizarHistorico();
+            historicoModal.classList.remove('hidden');
+        });
+
+        fecharHistoricoBtn.addEventListener('click', () => {
+            historicoModal.classList.add('hidden');
+        });
+
+        historicoModal.addEventListener('click', (e) => {
+            if (e.target === historicoModal) historicoModal.classList.add('hidden');
+        });
+
+        buscaHistoricoInput.addEventListener('input', (e) => {
+            renderizarHistorico(e.target.value);
+        });
+
+        listaHistorico.addEventListener('click', async (e) => {
+            const btn = e.target.closest('button[data-acao]');
+            if (!btn) return;
+            const acao = btn.dataset.acao;
+            const id = btn.dataset.id;
+            const lista = lerHistorico();
+            const item = lista.find(p => p.id === id);
+            if (!item) return;
+
+            if (acao === 'baixar') {
+                btn.textContent = 'Gerando...';
+                btn.disabled = true;
+                try {
+                    await montarEBaixarPDF(item);
+                } catch (err) {
+                    console.error(err);
+                    alert('Erro ao regerar o PDF.');
+                } finally {
+                    btn.textContent = 'Baixar PDF';
+                    btn.disabled = false;
+                }
+            } else if (acao === 'carregar') {
+                nomeClienteInput.value = item.nomeCliente;
+                document.getElementById('tempoShowInput').value = item.tempoShow;
+                document.getElementById('tipoSelect').value = item.tipo;
+                investimentoInput.value = item.investimento;
+                document.getElementById('observacaoInput').value = item.observacao || '';
+                historicoModal.classList.add('hidden');
+                mostrarStatus(`Dados de "${item.nomeCliente}" carregados!`, 'text-blue-500');
+            } else if (acao === 'excluir') {
+                const novaLista = lista.filter(p => p.id !== id);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(novaLista));
+                atualizarContadorHistorico();
+                renderizarHistorico(buscaHistoricoInput.value);
+            }
+        });
+
+        atualizarContadorHistorico();
 
         function mostrarStatus(texto, corClasse) {
             statusMsg.textContent = texto;
