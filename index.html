@@ -56,12 +56,12 @@
         </div>
 
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento</label>
+            <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento *</label>
             <input type="date" id="dataEventoInput" class="w-full min-w-0 max-w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-1 text-sm">Horário do Evento</label>
+            <label class="block text-gray-700 font-bold mb-1 text-sm">Horário do Evento *</label>
             <input type="text" id="horarioEventoInput" maxlength="5" inputmode="numeric" placeholder="hh:mm (24h)" class="w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
@@ -682,8 +682,12 @@
             const qtdPessoas = qtdPessoasInput.value.trim();
             const observacao = observacaoInput.value.trim();
 
-            if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
-                mostrarStatus('Preencha todos os campos obrigatórios!', 'text-red-500');
+            if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow || !dataEvento || !horarioEvento) {
+                mostrarStatus('Preencha todos os campos obrigatórios (incluindo Data e Horário do Evento)!', 'text-red-500');
+                return null;
+            }
+            if (!/^\d{2}:\d{2}$/.test(horarioEvento)) {
+                mostrarStatus('Informe o Horário do Evento completo no formato hh:mm!', 'text-red-500');
                 return null;
             }
 
@@ -829,19 +833,34 @@
             }
         }
 
-        async function visualizarPDF() {
-            const registro = montarRegistroDoFormulario();
-            if (!registro) return;
+        function normalizarData(valor) {
+            if (!valor) return '';
+            const s = String(valor).trim();
+            if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+                const [y, m, d] = s.slice(0, 10).split('-');
+                return `${d}/${m}/${y}`;
+            }
+            if (s.includes('GMT') || s.includes('UTC') || /^[A-Z][a-z]{2}\s[A-Z][a-z]{2}\s\d{2}\s\d{4}/.test(s)) {
+                const dt = new Date(s);
+                if (!isNaN(dt.getTime())) {
+                    const dd = String(dt.getDate()).padStart(2, '0');
+                    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                    const yyyy = dt.getFullYear();
+                    return `${dd}/${mm}/${yyyy}`;
+                }
+            }
+            return s;
+        }
 
-            mostrarStatus('Preparando pré-visualização...', 'text-blue-500');
+        async function abrirPreviewPorDados(registro) {
+            previewPagesContainer.innerHTML = '<p class="text-center text-gray-500 text-sm py-8">Carregando páginas...</p>';
+            previewModal.classList.remove('hidden');
+            statusMsg.classList.add('hidden');
             try {
                 const blob = await montarPdfBlob(registro);
                 ultimaProposta = registro;
                 ultimoPdfBlob = blob;
-
-                previewPagesContainer.innerHTML = '<p class="text-center text-gray-500 text-sm py-8">Carregando páginas...</p>';
-                previewModal.classList.remove('hidden');
-                statusMsg.classList.add('hidden');
 
                 if (window.pdfjsLib) {
                     const arrayBuffer = await blob.arrayBuffer();
@@ -883,8 +902,15 @@
                 }
             } catch (error) {
                 console.error(error);
+                previewModal.classList.add('hidden');
                 mostrarStatus('Erro ao gerar pré-visualização.', 'text-red-500');
             }
+        }
+
+        async function visualizarPDF() {
+            const registro = montarRegistroDoFormulario();
+            if (!registro) return;
+            await abrirPreviewPorDados(registro);
         }
 
         async function montarPdfBlob(dados) {
@@ -955,7 +981,7 @@
                 ],
                 [
                     { text: "Data de emissão da proposta: ", bold: true },
-                    { text: dataEmissao, bold: false }
+                    { text: normalizarData(dataEmissao), bold: false }
                 ],
                 [
                     { text: "Pagamento: ", bold: true },
@@ -976,8 +1002,9 @@
                 ]
             ];
 
-            if (dataEvento) {
-                const textoDataHorario = horarioEvento ? `${dataEvento} às ${horarioEvento}` : dataEvento;
+            const dataEventoFmt = normalizarData(dataEvento);
+            if (dataEventoFmt) {
+                const textoDataHorario = horarioEvento ? `${dataEventoFmt} às ${horarioEvento}` : dataEventoFmt;
                 paragrafosContrato.push([
                     { text: "Data do Evento: ", bold: true },
                     { text: textoDataHorario, bold: false }
@@ -1000,10 +1027,10 @@
                     { text: formatoEvento, bold: false }
                 ]);
             }
-            if (qtdPessoas) {
+            if (qtdPessoas && String(qtdPessoas).trim() !== '') {
                 paragrafosContrato.push([
                     { text: "Público estimado: ", bold: true },
-                    { text: qtdPessoas, bold: false }
+                    { text: String(qtdPessoas).trim(), bold: false }
                 ]);
             }
             if (observacao) {
@@ -1115,7 +1142,7 @@
             });
 
             let entregasY = cursorY - paddingYCard2 - tamanhoTituloCard2 + 2;
-            const tituloFormatoShow = dados.tipo ? `FORMATO DO SHOW: ${dados.tipo}` : 'FORMATO DO SHOW';
+            const tituloFormatoShow = dados.tipo ? `FORMATO DO SHOW: ${String(dados.tipo).toUpperCase()}` : 'FORMATO DO SHOW';
             let tamanhoTituloFormato = tamanhoTituloCard2;
             while (tamanhoTituloFormato > 11 && fontNegrito.widthOfTextAtSize(tituloFormatoShow, tamanhoTituloFormato) > larguraTextoUtil) {
                 tamanhoTituloFormato -= 0.5;
@@ -1323,7 +1350,13 @@
                 const res = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`);
                 const data = await res.json();
                 if (data && data.ok && Array.isArray(data.propostas)) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data.propostas.slice(0, 100)));
+                    const normalizadas = data.propostas.slice(0, 100).map(p => ({
+                        ...p,
+                        dataEmissao: normalizarData(p.dataEmissao),
+                        dataValidade: normalizarData(p.dataValidade),
+                        dataEvento: normalizarData(p.dataEvento),
+                    }));
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizadas));
                     atualizarContadorHistorico();
                     renderizarHistorico(buscaHistoricoInput.value);
                     statusSyncNuvem.textContent = 'Sincronizado com Google Sheets';
@@ -1390,10 +1423,11 @@
                             </div>
                         </div>
                     </div>
-                    <p class="text-[11px] text-gray-400 mt-1">Emitida em ${item.dataEmissao} &bull; Válida até ${item.dataValidade}</p>
-                    ${item.dataEvento || item.localEvento ? `<p class="text-[11px] text-gray-600 mt-0.5">${[item.dataEvento ? 'Evento: ' + item.dataEvento : '', item.localEvento || ''].filter(Boolean).join(' • ')}</p>` : ''}
+                    <p class="text-[11px] text-gray-400 mt-1">Emitida em ${normalizarData(item.dataEmissao)} &bull; Válida até ${normalizarData(item.dataValidade)}</p>
+                    ${item.dataEvento || item.localEvento ? `<p class="text-[11px] text-gray-600 mt-0.5">${[item.dataEvento ? 'Evento: ' + normalizarData(item.dataEvento) : '', item.localEvento || ''].filter(Boolean).join(' • ')}</p>` : ''}
                     ${item.observacao ? `<p class="text-xs text-gray-500 mt-1 italic">Obs.: ${item.observacao}</p>` : ''}
                     <div class="mt-3 flex flex-wrap gap-1.5">
+                        <button type="button" data-acao="visualizar" data-id="${item.id}" class="flex-1 bg-pink-100 text-pink-700 text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-200 transition">Visualizar</button>
                         <button type="button" data-acao="baixar" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-700 transition">PDF</button>
                         <button type="button" data-acao="whatsapp" data-id="${item.id}" class="flex-1 bg-green-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-green-700 transition">WhatsApp</button>
                         <button type="button" data-acao="carregar" data-id="${item.id}" class="flex-1 bg-gray-100 text-gray-700 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-gray-200 transition">Duplicar</button>
@@ -1457,7 +1491,10 @@
             const item = lista.find(p => p.id === id);
             if (!item) return;
 
-            if (acao === 'baixar') {
+            if (acao === 'visualizar') {
+                historicoModal.classList.add('hidden');
+                await abrirPreviewPorDados(item);
+            } else if (acao === 'baixar') {
                 btn.textContent = '...';
                 btn.disabled = true;
                 try {
