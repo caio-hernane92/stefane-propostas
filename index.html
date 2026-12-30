@@ -953,17 +953,6 @@
                 color: corBranco,
             });
 
-            // === RODAPÉ (Sem data de emissão; à esquerda para não colidir com a logo ST) ===
-            const tamanhoRodape = Math.max(9.5, larguraPagina * 0.0145);
-            const textoRodape = `Proposta válida até: ${dataValidade}`;
-            propostaPage.drawText(textoRodape, {
-                x: margemX,
-                y: 0.7 * cmParaPt,
-                size: tamanhoRodape,
-                font: fontItalico,
-                color: corBranco,
-            });
-
             // Retorna o Blob do PDF
             const pdfBytes = await pdfDoc.save();
             return new Blob([pdfBytes], { type: 'application/pdf' });
