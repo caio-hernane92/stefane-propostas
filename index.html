@@ -67,6 +67,14 @@
         </div>
 
         <div class="mb-4 w-full">
+            <div class="flex justify-between items-center mb-1">
+                <label class="block text-gray-700 font-bold text-sm">Formato do Evento (Opcional)</label>
+                <span id="contadorFormatoEvento" class="text-xs text-gray-400">0/60</span>
+            </div>
+            <input type="text" id="formatoEventoInput" maxlength="60" placeholder="Ex: Casamento, Aniversário, Corporativo" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-1 text-sm">Quantidade de Pessoas em Média (Opcional)</label>
             <input type="text" id="qtdPessoasInput" placeholder="Ex: 150 pessoas" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
@@ -208,6 +216,8 @@
         const tempoShowInput = document.getElementById('tempoShowInput');
         const dataEventoInput = document.getElementById('dataEventoInput');
         const localEventoInput = document.getElementById('localEventoInput');
+        const formatoEventoInput = document.getElementById('formatoEventoInput');
+        const contadorFormatoEvento = document.getElementById('contadorFormatoEvento');
         const qtdPessoasInput = document.getElementById('qtdPessoasInput');
         const observacaoInput = document.getElementById('observacaoInput');
         const contadorObs = document.getElementById('contadorObs');
@@ -235,12 +245,18 @@
             contadorObs.textContent = `${observacaoInput.value.length}/80`;
         });
 
+        formatoEventoInput.addEventListener('input', () => {
+            contadorFormatoEvento.textContent = `${formatoEventoInput.value.length}/60`;
+        });
+
         limparBtn.addEventListener('click', () => {
             nomeClienteInput.value = '';
             tempoShowInput.value = '';
             selectElement.value = '';
             dataEventoInput.value = '';
             localEventoInput.value = '';
+            formatoEventoInput.value = '';
+            contadorFormatoEvento.textContent = '0/60';
             qtdPessoasInput.value = '';
             investimentoInput.value = '';
             observacaoInput.value = '';
@@ -561,6 +577,7 @@
             const dataEventoRaw = dataEventoInput.value;
             const dataEvento = dataEventoRaw ? dataEventoRaw.split('-').reverse().join('/') : '';
             const localEvento = localEventoInput.value.trim();
+            const formatoEvento = formatoEventoInput.value.trim();
             const qtdPessoas = qtdPessoasInput.value.trim();
             const observacao = observacaoInput.value.trim();
 
@@ -594,6 +611,7 @@
                 investimento: valorInvestimento,
                 dataEvento,
                 localEvento,
+                formatoEvento,
                 qtdPessoas,
                 observacao,
                 dataEmissao,
@@ -775,6 +793,7 @@
                 investimento: valorInvestimento,
                 dataEvento,
                 localEvento,
+                formatoEvento,
                 qtdPessoas,
                 observacao,
                 dataEmissao,
@@ -846,8 +865,11 @@
                     { text: "efetivada exclusivamente após a assinatura do contrato ou confirmação do sinal.", bold: false }
                 ],
                 [
-                    { text: "Estrutura de som: ", bold: true },
-                    { text: "levamos aparelhagem própria de uso exclusivo do show, já inclusa no valor do cachê.", bold: false }
+                    { text: "Estrutura do Show: ", bold: true },
+                    { text: "Eventos de pequenos e médio porte levamos nossa aparelhagem de som, uso exclusivo para o uso do show ( O valor da nossa aparelhagem de som já está incluso no valor do cachê. )", bold: false }
+                ],
+                [
+                    { text: "OBS: Se o contratante optar por palco, iluminação é de responsabilidade do contratante arcar com os custos e locações.", bold: true }
                 ]
             ];
 
@@ -861,6 +883,12 @@
                 paragrafosContrato.push([
                     { text: "Local / Cidade: ", bold: true },
                     { text: localEvento, bold: false }
+                ]);
+            }
+            if (formatoEvento) {
+                paragrafosContrato.push([
+                    { text: "Formato do Evento: ", bold: true },
+                    { text: formatoEvento, bold: false }
                 ]);
             }
             if (qtdPessoas) {
@@ -1005,7 +1033,34 @@
                 entregasY -= espLinhaEntrega;
             });
 
-            cursorY -= (alturaCard2 + 0.35 * cmParaPt);
+            cursorY -= (alturaCard2 + 0.30 * cmParaPt);
+
+            // === CARD ROXO: MENSAGEM DE EXPERIÊNCIA ===
+            const corRoxo = rgb(0.49, 0.23, 0.93); // #7c3aed
+            const textoExperiencia = 'Levamos pra vocês uma experiência única através da música.';
+            let tamanhoExperiencia = Math.max(12, Math.min(15.5, larguraPagina * 0.022));
+            while (tamanhoExperiencia > 9.5 && fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
+                tamanhoExperiencia -= 0.5;
+            }
+            const alturaCardRoxo = (0.30 * cmParaPt) * 2 + tamanhoExperiencia + 4;
+            propostaPage.drawRectangle({
+                x: margemX,
+                y: cursorY - alturaCardRoxo,
+                width: larguraCard,
+                height: alturaCardRoxo,
+                color: corRoxo,
+                opacity: 0.96,
+            });
+            const expW = fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
+            propostaPage.drawText(textoExperiencia, {
+                x: margemX + (larguraCard - expW) / 2,
+                y: cursorY - (alturaCardRoxo / 2) - (tamanhoExperiencia / 3),
+                size: tamanhoExperiencia,
+                font: fontItalico,
+                color: corBranco,
+            });
+
+            cursorY -= (alturaCardRoxo + 0.30 * cmParaPt);
 
             // === CARD 3: INVESTIMENTO (DESTAQUE) ===
             const tamanhoValor = Math.max(28, Math.min(44, larguraPagina * 0.068));
@@ -1309,6 +1364,8 @@
                     dataEventoInput.value = '';
                 }
                 localEventoInput.value = item.localEvento || '';
+                formatoEventoInput.value = item.formatoEvento || '';
+                contadorFormatoEvento.textContent = `${formatoEventoInput.value.length}/60`;
                 qtdPessoasInput.value = item.qtdPessoas || '';
                 investimentoInput.value = item.investimento;
                 observacaoInput.value = item.observacao || '';
