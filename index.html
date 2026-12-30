@@ -1115,10 +1115,15 @@
             });
 
             let entregasY = cursorY - paddingYCard2 - tamanhoTituloCard2 + 2;
-            propostaPage.drawText('FORMATO DO SHOW', {
+            const tituloFormatoShow = dados.tipo ? `FORMATO DO SHOW: ${dados.tipo}` : 'FORMATO DO SHOW';
+            let tamanhoTituloFormato = tamanhoTituloCard2;
+            while (tamanhoTituloFormato > 11 && fontNegrito.widthOfTextAtSize(tituloFormatoShow, tamanhoTituloFormato) > larguraTextoUtil) {
+                tamanhoTituloFormato -= 0.5;
+            }
+            propostaPage.drawText(tituloFormatoShow, {
                 x: margemX + paddingX,
                 y: entregasY,
-                size: tamanhoTituloCard2,
+                size: tamanhoTituloFormato,
                 font: fontNegrito,
                 color: corRosa,
             });
