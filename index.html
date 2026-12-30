@@ -931,8 +931,8 @@
             const paddingY = 0.34 * cmParaPt;
             const larguraTextoUtil = larguraCard - (2 * paddingX);
 
-            // Inicia logo abaixo do cabeçalho branco com folga para caber todos os 4 cards sem cortar
-            let cursorY = alturaPagina * 0.745;
+            // Inicia mais alto para dar destaque ao Card 1 e acomodar todos os cards com folga
+            let cursorY = alturaPagina * 0.76;
 
             // === CARD 1: APRESENTAÇÃO E CONDIÇÕES ===
             const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
@@ -969,10 +969,10 @@
                 ],
                 [
                     { text: "Estrutura do Show: ", bold: true },
-                    { text: "Eventos de pequenos e médio porte levamos nossa aparelhagem de som, uso exclusivo para o uso do show ( O valor da nossa aparelhagem de som já está incluso no valor do cachê. )", bold: false }
+                    { text: "para eventos de pequeno e médio porte, disponibilizamos nossa aparelhagem de som, destinada exclusivamente à apresentação e já incluída no cachê.", bold: false }
                 ],
                 [
-                    { text: "OBS: Se o contratante optar por palco, iluminação é de responsabilidade do contratante arcar com os custos e locações.", bold: true }
+                    { text: "A contratação de palco e iluminação, se necessária, é de total responsabilidade do contratante, não inclusa nessa proposta comercial.", bold: true }
                 ]
             ];
 
@@ -1013,9 +1013,9 @@
                 ]);
             }
 
-            const tamanhoContrato = Math.max(9.5, Math.min(11.8, larguraPagina * 0.017));
-            const espLinhaContrato = tamanhoContrato * 1.28;
-            const espParagrafo = tamanhoContrato * 0.42;
+            const tamanhoContrato = Math.max(10.5, Math.min(12.8, larguraPagina * 0.0185));
+            const espLinhaContrato = tamanhoContrato * 1.32;
+            const espParagrafo = tamanhoContrato * 0.48;
             const tamanhoTituloCard1 = tamanhoContrato + 3;
 
             // Calcula altura exata do Card 1
@@ -1171,14 +1171,17 @@
 
             cursorY -= (alturaCardExp + 0.25 * cmParaPt);
 
-            // === CARD 3: INVESTIMENTO (DESTAQUE) ===
-            const paddingYCard3 = 0.30 * cmParaPt;
-            const tamanhoValor = Math.max(24, Math.min(36, larguraPagina * 0.056));
-            const tamanhoExtenso = Math.max(10, Math.min(13.5, larguraPagina * 0.019));
+            // === CARD 3: INVESTIMENTO (DESTAQUE, SEM SOBREPOR A LOGO ST) ===
+            const paddingYCard3 = 0.48 * cmParaPt;
+            const tamanhoValor = Math.max(30, Math.min(42, larguraPagina * 0.065));
+            const tamanhoExtenso = Math.max(11, Math.min(15, larguraPagina * 0.021));
             const tamanhoTituloCard3 = tamanhoExtenso + 3;
             const textoPorExtensoRaw = String(numeroParaExtensoReais(valorInvestimento)).trim();
             const textoExtensoFmt = textoPorExtensoRaw.startsWith('(') ? textoPorExtensoRaw : `(${textoPorExtensoRaw})`;
-            const alturaCard3 = paddingYCard3 * 2 + tamanhoTituloCard3 + 6 + tamanhoValor + 6 + tamanhoExtenso;
+            const alturaDesejadaCard3 = paddingYCard3 * 2 + tamanhoTituloCard3 + 8 + tamanhoValor + 8 + tamanhoExtenso;
+            const yMinSeguro = 1.65 * cmParaPt;
+            const alturaDisponivel = Math.max(70, cursorY - yMinSeguro);
+            const alturaCard3 = Math.min(alturaDesejadaCard3, alturaDisponivel);
 
             propostaPage.drawRectangle({
                 x: margemX,
