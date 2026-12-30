@@ -33,6 +33,13 @@
         <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Tempo de Show (Horas) *</label>
             <input type="text" id="tempoShowInput" placeholder="Ex: 2 ou 2,5" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+            <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" data-tempo="1" class="tempo-chip px-2.5 py-1 text-xs font-semibold rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 transition">1h</button>
+                <button type="button" data-tempo="1,5" class="tempo-chip px-2.5 py-1 text-xs font-semibold rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 transition">1h30</button>
+                <button type="button" data-tempo="2" class="tempo-chip px-2.5 py-1 text-xs font-semibold rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 transition">2h</button>
+                <button type="button" data-tempo="2,5" class="tempo-chip px-2.5 py-1 text-xs font-semibold rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 transition">2h30</button>
+                <button type="button" data-tempo="3" class="tempo-chip px-2.5 py-1 text-xs font-semibold rounded-full bg-pink-50 text-pink-700 hover:bg-pink-100 border border-pink-200 transition">3h</button>
+            </div>
         </div>
 
         <div class="mb-4 w-full">
@@ -42,24 +49,61 @@
             </select>
         </div>
 
+        <div class="mb-4 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento (Opcional)</label>
+                <input type="date" id="dataEventoInput" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+            <div>
+                <label class="block text-gray-700 font-bold mb-1 text-sm">Cidade / Local (Opcional)</label>
+                <input type="text" id="localEventoInput" placeholder="Ex: Goiânia - GO" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+        </div>
+
         <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$) *</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-6 w-full">
-            <label class="block text-gray-700 font-bold mb-2">Observação (Opcional)</label>
+            <div class="flex justify-between items-center mb-2">
+                <label class="block text-gray-700 font-bold">Observação (Opcional)</label>
+                <span id="contadorObs" class="text-xs text-gray-400">0/80</span>
+            </div>
             <input type="text" id="observacaoInput" maxlength="80" placeholder="Máximo de 80 caracteres" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
-        <button id="gerarBtn" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed" disabled>
-            Gerar PDF
-        </button>
+        <div class="w-full flex gap-2">
+            <button id="visualizarBtn" type="button" class="flex-1 bg-pink-100 text-pink-700 font-bold py-2 px-3 rounded-lg hover:bg-pink-200 transition duration-300 text-sm">
+                Visualizar PDF
+            </button>
+            <button id="gerarBtn" class="flex-1 bg-pink-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-pink-700 transition duration-300 opacity-50 cursor-not-allowed text-sm" disabled>
+                Gerar PDF
+            </button>
+        </div>
 
-        <button id="abrirHistoricoBtn" type="button" class="mt-3 w-full bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 transition duration-300 flex items-center justify-center gap-2 text-sm">
-            <span>Consultar Propostas Geradas</span>
-            <span id="contadorHistorico" class="bg-pink-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
-        </button>
+        <div class="mt-2 w-full flex gap-2">
+            <button id="limparBtn" type="button" class="w-1/3 bg-gray-100 text-gray-600 font-semibold py-2 px-3 rounded-lg hover:bg-gray-200 transition duration-300 text-xs">
+                Limpar
+            </button>
+            <button id="abrirHistoricoBtn" type="button" class="w-2/3 bg-gray-100 text-gray-700 font-semibold py-2 px-3 rounded-lg hover:bg-gray-200 transition duration-300 flex items-center justify-center gap-2 text-xs">
+                <span>Consultar Propostas</span>
+                <span id="contadorHistorico" class="bg-pink-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- Ações rápidas pós-geração -->
+        <div id="acoesPosGeracao" class="hidden mt-4 w-full p-3 bg-green-50 border border-green-200 rounded-lg">
+            <p class="text-xs font-bold text-green-700 mb-2 text-center">Proposta pronta para envio!</p>
+            <div class="flex gap-2">
+                <button id="whatsAppUltimaBtn" type="button" class="flex-1 bg-green-600 text-white text-xs font-bold py-2 px-2 rounded-lg hover:bg-green-700 transition">
+                    Enviar no WhatsApp
+                </button>
+                <button id="compartilharUltimaBtn" type="button" class="flex-1 bg-blue-600 text-white text-xs font-bold py-2 px-2 rounded-lg hover:bg-blue-700 transition">
+                    Compartilhar PDF
+                </button>
+            </div>
+        </div>
 
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
 
@@ -70,14 +114,48 @@
         </div>
     </div>
 
+    <!-- Modal de Pré-visualização do PDF -->
+    <div id="previewModal" class="fixed inset-0 bg-black bg-opacity-70 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl h-[88vh] flex flex-col overflow-hidden">
+            <div class="p-3 border-b border-gray-200 flex items-center justify-between bg-pink-50">
+                <h2 class="text-base font-bold text-pink-700">Pré-visualização da Proposta</h2>
+                <button id="fecharPreviewBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
+            </div>
+            <iframe id="previewFrame" class="flex-1 w-full bg-gray-200"></iframe>
+            <div class="p-3 border-t border-gray-200 flex gap-2 bg-white">
+                <button id="previewBaixarBtn" type="button" class="flex-1 bg-pink-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-pink-700 transition text-sm">Baixar PDF</button>
+                <button id="previewWhatsAppBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-green-700 transition text-sm">WhatsApp</button>
+                <button id="previewCompartilharBtn" type="button" class="flex-1 bg-blue-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-blue-700 transition text-sm">Compartilhar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal de Histórico de Propostas -->
     <div id="historicoModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
             <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-pink-50">
-                <h2 class="text-lg font-bold text-pink-700">Propostas Geradas</h2>
+                <div>
+                    <h2 class="text-lg font-bold text-pink-700">Propostas Geradas</h2>
+                    <p id="statusSyncNuvem" class="text-[10px] text-gray-500">Salvo localmente</p>
+                </div>
                 <button id="fecharHistoricoBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
             </div>
-            <div class="p-4 border-b border-gray-100">
+            <!-- Resumo do funil comercial -->
+            <div class="grid grid-cols-3 gap-2 p-3 bg-white border-b border-gray-100 text-center">
+                <div class="bg-gray-50 rounded-lg p-2">
+                    <p id="resumoMes" class="text-base font-bold text-gray-800">0</p>
+                    <p class="text-[10px] text-gray-500">No mês</p>
+                </div>
+                <div class="bg-green-50 rounded-lg p-2">
+                    <p id="resumoFechadas" class="text-base font-bold text-green-700">0</p>
+                    <p class="text-[10px] text-green-600">Fechadas</p>
+                </div>
+                <div class="bg-pink-50 rounded-lg p-2">
+                    <p id="resumoConversao" class="text-base font-bold text-pink-700">0%</p>
+                    <p class="text-[10px] text-pink-600">Conversão</p>
+                </div>
+            </div>
+            <div class="p-3 border-b border-gray-100">
                 <input type="text" id="buscaHistoricoInput" placeholder="Buscar por nome do cliente ou data (ex.: 30/12/2026)..." class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
             </div>
             <div id="listaHistorico" class="p-4 overflow-y-auto flex-1 space-y-3 bg-gray-50">
@@ -102,12 +180,57 @@
 
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&t=${new Date().getTime()}`;
+        // Cole aqui a URL do Google Apps Script (arquivo google-apps-script.gs) para sincronizar propostas na planilha
+        const APPS_SCRIPT_URL = '';
 
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
+        const visualizarBtn = document.getElementById('visualizarBtn');
+        const limparBtn = document.getElementById('limparBtn');
         const statusMsg = document.getElementById('statusMsg');
         const investimentoInput = document.getElementById('investimentoInput');
         const nomeClienteInput = document.getElementById('nomeClienteInput');
+        const tempoShowInput = document.getElementById('tempoShowInput');
+        const dataEventoInput = document.getElementById('dataEventoInput');
+        const localEventoInput = document.getElementById('localEventoInput');
+        const observacaoInput = document.getElementById('observacaoInput');
+        const contadorObs = document.getElementById('contadorObs');
+        const acoesPosGeracao = document.getElementById('acoesPosGeracao');
+        const whatsAppUltimaBtn = document.getElementById('whatsAppUltimaBtn');
+        const compartilharUltimaBtn = document.getElementById('compartilharUltimaBtn');
+        const previewModal = document.getElementById('previewModal');
+        const previewFrame = document.getElementById('previewFrame');
+        const fecharPreviewBtn = document.getElementById('fecharPreviewBtn');
+        const previewBaixarBtn = document.getElementById('previewBaixarBtn');
+        const previewWhatsAppBtn = document.getElementById('previewWhatsAppBtn');
+        const previewCompartilharBtn = document.getElementById('previewCompartilharBtn');
+
+        let ultimaProposta = null;
+        let ultimoPdfBlob = null;
+        let ultimoPreviewUrl = null;
+
+        document.querySelectorAll('.tempo-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                tempoShowInput.value = chip.dataset.tempo;
+            });
+        });
+
+        observacaoInput.addEventListener('input', () => {
+            contadorObs.textContent = `${observacaoInput.value.length}/80`;
+        });
+
+        limparBtn.addEventListener('click', () => {
+            nomeClienteInput.value = '';
+            tempoShowInput.value = '';
+            selectElement.value = '';
+            dataEventoInput.value = '';
+            localEventoInput.value = '';
+            investimentoInput.value = '';
+            observacaoInput.value = '';
+            contadorObs.textContent = '0/80';
+            acoesPosGeracao.classList.add('hidden');
+            statusMsg.classList.add('hidden');
+        });
 
         nomeClienteInput.addEventListener('input', function(e) {
             e.target.value = e.target.value.toUpperCase();
@@ -413,71 +536,151 @@
             return linhas;
         }
 
-        async function gerarPDF() {
+        function montarRegistroDoFormulario() {
             const tipoSelecionado = selectElement.value;
-            const nomeCliente = document.getElementById('nomeClienteInput').value;
-            const tempoShow = document.getElementById('tempoShowInput').value;
-            const valorInvestimento = document.getElementById('investimentoInput').value;
-            const observacao = document.getElementById('observacaoInput').value.trim();
+            const nomeCliente = document.getElementById('nomeClienteInput').value.trim();
+            const tempoShow = document.getElementById('tempoShowInput').value.trim();
+            const valorInvestimento = document.getElementById('investimentoInput').value.trim();
+            const dataEventoRaw = dataEventoInput.value;
+            const dataEvento = dataEventoRaw ? dataEventoRaw.split('-').reverse().join('/') : '';
+            const localEvento = localEventoInput.value.trim();
+            const observacao = observacaoInput.value.trim();
 
             if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
                 mostrarStatus('Preencha todos os campos obrigatórios!', 'text-red-500');
-                return;
+                return null;
             }
+
+            const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
+            const agora = new Date();
+            const dataEmissao = `${String(agora.getDate()).padStart(2, '0')}/${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
+            const dataArquivo = `${String(agora.getDate()).padStart(2, '0')}-${String(agora.getMonth() + 1).padStart(2, '0')}-${agora.getFullYear()}`;
+            const dataValidadeObj = new Date(agora);
+            dataValidadeObj.setDate(dataValidadeObj.getDate() + 20);
+            const dataValidade = `${String(dataValidadeObj.getDate()).padStart(2, '0')}/${String(dataValidadeObj.getMonth() + 1).padStart(2, '0')}/${dataValidadeObj.getFullYear()}`;
+
+            const nomeSanitizado = nomeCliente
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9\s]/g, '')
+                .trim()
+                .replace(/\s+/g, '_');
+            const nomeArquivo = `Proposta_Comercial_${nomeSanitizado}_${dataArquivo}.pdf`;
+
+            return {
+                id: Date.now().toString(),
+                nomeCliente,
+                tempoShow,
+                tipo: tipoSelecionado,
+                entregas: entregasParaInserir.map(item => item.entrega),
+                investimento: valorInvestimento,
+                dataEvento,
+                localEvento,
+                observacao,
+                dataEmissao,
+                dataValidade,
+                status: 'Enviada',
+                nomeArquivo
+            };
+        }
+
+        function baixarBlob(blob, nomeArquivo) {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = nomeArquivo;
+            link.click();
+        }
+
+        function abrirWhatsAppProposta(dados) {
+            const detalhesEvento = [
+                dados.dataEvento ? `Data do evento: ${dados.dataEvento}` : '',
+                dados.localEvento ? `Local: ${dados.localEvento}` : ''
+            ].filter(Boolean).join('\n');
+
+            const mensagem = [
+                `Olá, ${dados.nomeCliente}! Tudo bem?`,
+                ``,
+                `Segue a proposta comercial para apresentação da cantora *Stefane Albuquerque*:`,
+                `• Formato: *${dados.tipo}* (${dados.tempoShow}h de show)`,
+                `• Investimento: *R$ ${dados.investimento}*`,
+                detalhesEvento,
+                `• Validade da proposta: ${dados.dataValidade}`,
+                ``,
+                `Fico à disposição para tirarmos qualquer dúvida e confirmarmos a data!`
+            ].filter(Boolean).join('\n');
+
+            window.open(`https://wa.me/?text=${encodeURIComponent(mensagem)}`, '_blank');
+        }
+
+        async function compartilharPdfBlob(blob, dados) {
+            const file = new File([blob], dados.nomeArquivo, { type: 'application/pdf' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        title: `Proposta Comercial - ${dados.nomeCliente}`,
+                        text: `Proposta comercial Stefane Albuquerque para ${dados.nomeCliente} (R$ ${dados.investimento}).`,
+                        files: [file]
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+            baixarBlob(blob, dados.nomeArquivo);
+            mostrarStatus('Compartilhamento direto indisponível neste dispositivo — PDF baixado!', 'text-blue-500');
+        }
+
+        async function gerarPDF() {
+            const registro = montarRegistroDoFormulario();
+            if (!registro) return;
 
             mostrarStatus('Gerando PDF...', 'text-blue-500');
 
             try {
-                const entregasParaInserir = dadosPlanilha.filter(item => item.tipo === tipoSelecionado);
-                const agora = new Date();
-                const dataEmissao = `${String(agora.getDate()).padStart(2, '0')}/${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
-                const dataArquivo = `${String(agora.getDate()).padStart(2, '0')}-${String(agora.getMonth() + 1).padStart(2, '0')}-${agora.getFullYear()}`;
-                const dataValidadeObj = new Date(agora);
-                dataValidadeObj.setDate(dataValidadeObj.getDate() + 20);
-                const dataValidade = `${String(dataValidadeObj.getDate()).padStart(2, '0')}/${String(dataValidadeObj.getMonth() + 1).padStart(2, '0')}/${dataValidadeObj.getFullYear()}`;
-
-                const nomeSanitizado = nomeCliente
-                    .normalize('NFD')
-                    .replace(/[\u0300-\u036f]/g, '')
-                    .replace(/[^a-zA-Z0-9\s]/g, '')
-                    .trim()
-                    .replace(/\s+/g, '_');
-                const nomeArquivo = `Proposta_Comercial_${nomeSanitizado}_${dataArquivo}.pdf`;
-
-                const registro = {
-                    id: Date.now().toString(),
-                    nomeCliente,
-                    tempoShow,
-                    tipo: tipoSelecionado,
-                    entregas: entregasParaInserir.map(item => item.entrega),
-                    investimento: valorInvestimento,
-                    observacao,
-                    dataEmissao,
-                    dataValidade,
-                    nomeArquivo
-                };
-
-                await montarEBaixarPDF(registro);
-                salvarPropostaNoHistorico(registro);
-
+                const blob = await montarPdfBlob(registro);
+                ultimaProposta = registro;
+                ultimoPdfBlob = blob;
+                baixarBlob(blob, registro.nomeArquivo);
+                await salvarPropostaNoHistorico(registro);
+                acoesPosGeracao.classList.remove('hidden');
                 mostrarStatus('PDF gerado com sucesso!', 'text-green-500');
-
             } catch (error) {
                 console.error(error);
                 mostrarStatus('Erro ao gerar o PDF. Verifique se preencheu todos os campos.', 'text-red-500');
             }
         }
 
-        async function montarEBaixarPDF(dados) {
+        async function visualizarPDF() {
+            const registro = montarRegistroDoFormulario();
+            if (!registro) return;
+
+            mostrarStatus('Preparando pré-visualização...', 'text-blue-500');
+            try {
+                const blob = await montarPdfBlob(registro);
+                ultimaProposta = registro;
+                ultimoPdfBlob = blob;
+                if (ultimoPreviewUrl) URL.revokeObjectURL(ultimoPreviewUrl);
+                ultimoPreviewUrl = URL.createObjectURL(blob);
+                previewFrame.src = ultimoPreviewUrl;
+                previewModal.classList.remove('hidden');
+                statusMsg.classList.add('hidden');
+            } catch (error) {
+                console.error(error);
+                mostrarStatus('Erro ao gerar pré-visualização.', 'text-red-500');
+            }
+        }
+
+        async function montarPdfBlob(dados) {
             const {
                 nomeCliente,
                 tempoShow,
                 entregas,
                 investimento: valorInvestimento,
+                dataEvento,
+                localEvento,
                 observacao,
                 dataEmissao,
-                dataValidade,
-                nomeArquivo
+                dataValidade
             } = dados;
 
             const urlTemplate = './template_limpo.pdf';
@@ -550,6 +753,18 @@
                 ]
             ];
 
+            if (dataEvento) {
+                paragrafosContrato.push([
+                    { text: "Data do Evento: ", bold: true },
+                    { text: dataEvento, bold: false }
+                ]);
+            }
+            if (localEvento) {
+                paragrafosContrato.push([
+                    { text: "Local / Cidade: ", bold: true },
+                    { text: localEvento, bold: false }
+                ]);
+            }
             if (observacao) {
                 paragrafosContrato.push([
                     { text: "Observação: ", bold: true },
@@ -749,16 +964,44 @@
                 color: corBranco,
             });
 
-            // Salva e faz download
+            // Retorna o Blob do PDF
             const pdfBytes = await pdfDoc.save();
-            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = nomeArquivo;
-            link.click();
+            return new Blob([pdfBytes], { type: 'application/pdf' });
         }
 
-        // === HISTÓRICO DE PROPOSTAS (localStorage) ===
+        async function montarEBaixarPDF(dados) {
+            const blob = await montarPdfBlob(dados);
+            baixarBlob(blob, dados.nomeArquivo);
+        }
+
+        // === AÇÕES DE PRÉ-VISUALIZAÇÃO E COMPARTILHAMENTO ===
+        visualizarBtn.addEventListener('click', visualizarPDF);
+        fecharPreviewBtn.addEventListener('click', () => previewModal.classList.add('hidden'));
+        previewModal.addEventListener('click', (e) => {
+            if (e.target === previewModal) previewModal.classList.add('hidden');
+        });
+        previewBaixarBtn.addEventListener('click', async () => {
+            if (!ultimoPdfBlob || !ultimaProposta) return;
+            baixarBlob(ultimoPdfBlob, ultimaProposta.nomeArquivo);
+            await salvarPropostaNoHistorico(ultimaProposta);
+            acoesPosGeracao.classList.remove('hidden');
+            previewModal.classList.add('hidden');
+            mostrarStatus('PDF baixado e salvo no histórico!', 'text-green-500');
+        });
+        previewWhatsAppBtn.addEventListener('click', () => {
+            if (ultimaProposta) abrirWhatsAppProposta(ultimaProposta);
+        });
+        previewCompartilharBtn.addEventListener('click', () => {
+            if (ultimoPdfBlob && ultimaProposta) compartilharPdfBlob(ultimoPdfBlob, ultimaProposta);
+        });
+        whatsAppUltimaBtn.addEventListener('click', () => {
+            if (ultimaProposta) abrirWhatsAppProposta(ultimaProposta);
+        });
+        compartilharUltimaBtn.addEventListener('click', () => {
+            if (ultimoPdfBlob && ultimaProposta) compartilharPdfBlob(ultimoPdfBlob, ultimaProposta);
+        });
+
+        // === HISTÓRICO DE PROPOSTAS (localStorage + Google Sheets opcional) ===
         const STORAGE_KEY = 'stefane_propostas_historico';
         const abrirHistoricoBtn = document.getElementById('abrirHistoricoBtn');
         const fecharHistoricoBtn = document.getElementById('fecharHistoricoBtn');
@@ -766,6 +1009,17 @@
         const listaHistorico = document.getElementById('listaHistorico');
         const contadorHistorico = document.getElementById('contadorHistorico');
         const buscaHistoricoInput = document.getElementById('buscaHistoricoInput');
+        const statusSyncNuvem = document.getElementById('statusSyncNuvem');
+        const resumoMes = document.getElementById('resumoMes');
+        const resumoFechadas = document.getElementById('resumoFechadas');
+        const resumoConversao = document.getElementById('resumoConversao');
+
+        const CORES_STATUS = {
+            'Enviada': 'bg-blue-100 text-blue-700',
+            'Em negociação': 'bg-yellow-100 text-yellow-800',
+            'Fechada': 'bg-green-100 text-green-700',
+            'Perdida': 'bg-red-100 text-red-700'
+        };
 
         function lerHistorico() {
             try {
@@ -776,23 +1030,69 @@
         }
 
         function atualizarContadorHistorico() {
-            contadorHistorico.textContent = lerHistorico().length;
+            const lista = lerHistorico();
+            contadorHistorico.textContent = lista.length;
+
+            const agora = new Date();
+            const mesAnoAtual = `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
+            const doMes = lista.filter(i => (i.dataEmissao || '').endsWith(mesAnoAtual));
+            const fechadas = lista.filter(i => i.status === 'Fechada');
+            const taxa = lista.length > 0 ? Math.round((fechadas.length / lista.length) * 100) : 0;
+
+            resumoMes.textContent = doMes.length;
+            resumoFechadas.textContent = fechadas.length;
+            resumoConversao.textContent = `${taxa}%`;
         }
 
-        function salvarPropostaNoHistorico(registro) {
+        async function sincronizarHistoricoDaPlanilha() {
+            if (!APPS_SCRIPT_URL) {
+                statusSyncNuvem.textContent = 'Salvo localmente (configure APPS_SCRIPT_URL para nuvem)';
+                return;
+            }
+            statusSyncNuvem.textContent = 'Sincronizando com a planilha...';
+            try {
+                const res = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`);
+                const data = await res.json();
+                if (data && data.ok && Array.isArray(data.propostas)) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data.propostas.slice(0, 100)));
+                    atualizarContadorHistorico();
+                    renderizarHistorico(buscaHistoricoInput.value);
+                    statusSyncNuvem.textContent = 'Sincronizado com Google Sheets';
+                }
+            } catch {
+                statusSyncNuvem.textContent = 'Offline — exibindo dados locais';
+            }
+        }
+
+        async function salvarPropostaNoHistorico(registro) {
             const lista = lerHistorico();
-            lista.unshift(registro);
-            // Mantém até 100 propostas recentes
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 100)));
-            atualizarContadorHistorico();
+            // Evita duplicar se clicou em baixar no preview
+            if (!lista.some(i => i.id === registro.id)) {
+                lista.unshift(registro);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 100)));
+                atualizarContadorHistorico();
+
+                if (APPS_SCRIPT_URL) {
+                    try {
+                        await fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({ acao: 'salvar', proposta: registro })
+                        });
+                    } catch (err) {
+                        console.warn('Falha ao salvar na planilha:', err);
+                    }
+                }
+            }
         }
 
         function renderizarHistorico(filtro = '') {
             const termo = filtro.trim().toLowerCase();
             const lista = lerHistorico().filter(item =>
-                item.nomeCliente.toLowerCase().includes(termo) ||
-                item.dataEmissao.toLowerCase().includes(termo) ||
-                item.tipo.toLowerCase().includes(termo)
+                (item.nomeCliente || '').toLowerCase().includes(termo) ||
+                (item.dataEmissao || '').toLowerCase().includes(termo) ||
+                (item.dataEvento || '').toLowerCase().includes(termo) ||
+                (item.tipo || '').toLowerCase().includes(termo) ||
+                (item.status || '').toLowerCase().includes(termo)
             );
 
             if (lista.length === 0) {
@@ -800,30 +1100,46 @@
                 return;
             }
 
-            listaHistorico.innerHTML = lista.map(item => `
+            listaHistorico.innerHTML = lista.map(item => {
+                const statusAtual = item.status || 'Enviada';
+                const corStatus = CORES_STATUS[statusAtual] || 'bg-gray-100 text-gray-700';
+                return `
                 <div class="bg-white border border-gray-200 rounded-lg p-3 shadow-sm">
                     <div class="flex justify-between items-start gap-2">
                         <div>
                             <p class="font-bold text-gray-800 text-sm">${item.nomeCliente}</p>
                             <p class="text-xs text-pink-600 font-semibold">${item.tipo} &bull; ${item.tempoShow}h</p>
                         </div>
-                        <span class="font-bold text-pink-700 text-sm whitespace-nowrap">R$ ${item.investimento}</span>
+                        <div class="text-right">
+                            <span class="font-bold text-pink-700 text-sm whitespace-nowrap">R$ ${item.investimento}</span>
+                            <div class="mt-1">
+                                <select data-status-id="${item.id}" class="status-select text-[10px] font-bold px-1.5 py-0.5 rounded-full border-0 cursor-pointer ${corStatus}">
+                                    ${['Enviada', 'Em negociação', 'Fechada', 'Perdida'].map(st =>
+                                        `<option value="${st}" ${st === statusAtual ? 'selected' : ''}>${st}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <p class="text-[11px] text-gray-400 mt-1">Emitida em ${item.dataEmissao} &bull; Válida até ${item.dataValidade}</p>
+                    ${item.dataEvento || item.localEvento ? `<p class="text-[11px] text-gray-600 mt-0.5">${[item.dataEvento ? 'Evento: ' + item.dataEvento : '', item.localEvento || ''].filter(Boolean).join(' • ')}</p>` : ''}
                     ${item.observacao ? `<p class="text-xs text-gray-500 mt-1 italic">Obs.: ${item.observacao}</p>` : ''}
-                    <div class="mt-3 flex gap-2">
-                        <button type="button" data-acao="baixar" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-xs font-bold py-1.5 px-2 rounded hover:bg-pink-700 transition">Baixar PDF</button>
-                        <button type="button" data-acao="carregar" data-id="${item.id}" class="flex-1 bg-gray-100 text-gray-700 text-xs font-semibold py-1.5 px-2 rounded hover:bg-gray-200 transition">Carregar</button>
-                        <button type="button" data-acao="excluir" data-id="${item.id}" class="bg-red-50 text-red-600 text-xs font-semibold py-1.5 px-2.5 rounded hover:bg-red-100 transition">Excluir</button>
+                    <div class="mt-3 flex flex-wrap gap-1.5">
+                        <button type="button" data-acao="baixar" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-700 transition">PDF</button>
+                        <button type="button" data-acao="whatsapp" data-id="${item.id}" class="flex-1 bg-green-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-green-700 transition">WhatsApp</button>
+                        <button type="button" data-acao="carregar" data-id="${item.id}" class="flex-1 bg-gray-100 text-gray-700 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-gray-200 transition">Duplicar</button>
+                        <button type="button" data-acao="excluir" data-id="${item.id}" class="bg-red-50 text-red-600 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-red-100 transition">Excluir</button>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
         }
 
         abrirHistoricoBtn.addEventListener('click', () => {
             buscaHistoricoInput.value = '';
             renderizarHistorico();
+            atualizarContadorHistorico();
             historicoModal.classList.remove('hidden');
+            sincronizarHistoricoDaPlanilha();
         });
 
         fecharHistoricoBtn.addEventListener('click', () => {
@@ -838,6 +1154,31 @@
             renderizarHistorico(e.target.value);
         });
 
+        listaHistorico.addEventListener('change', async (e) => {
+            const select = e.target.closest('select[data-status-id]');
+            if (!select) return;
+            const id = select.dataset.statusId;
+            const novoStatus = select.value;
+            const lista = lerHistorico();
+            const item = lista.find(p => p.id === id);
+            if (!item) return;
+            item.status = novoStatus;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+            atualizarContadorHistorico();
+            renderizarHistorico(buscaHistoricoInput.value);
+
+            if (APPS_SCRIPT_URL) {
+                try {
+                    await fetch(APPS_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ acao: 'status', id, status: novoStatus })
+                    });
+                } catch (err) {
+                    console.warn('Falha ao atualizar status na planilha:', err);
+                }
+            }
+        });
+
         listaHistorico.addEventListener('click', async (e) => {
             const btn = e.target.closest('button[data-acao]');
             if (!btn) return;
@@ -848,7 +1189,7 @@
             if (!item) return;
 
             if (acao === 'baixar') {
-                btn.textContent = 'Gerando...';
+                btn.textContent = '...';
                 btn.disabled = true;
                 try {
                     await montarEBaixarPDF(item);
@@ -856,22 +1197,43 @@
                     console.error(err);
                     alert('Erro ao regerar o PDF.');
                 } finally {
-                    btn.textContent = 'Baixar PDF';
+                    btn.textContent = 'PDF';
                     btn.disabled = false;
                 }
+            } else if (acao === 'whatsapp') {
+                abrirWhatsAppProposta(item);
             } else if (acao === 'carregar') {
                 nomeClienteInput.value = item.nomeCliente;
-                document.getElementById('tempoShowInput').value = item.tempoShow;
+                tempoShowInput.value = item.tempoShow;
                 document.getElementById('tipoSelect').value = item.tipo;
+                if (item.dataEvento && item.dataEvento.includes('/')) {
+                    const [d, m, y] = item.dataEvento.split('/');
+                    dataEventoInput.value = `${y}-${m}-${d}`;
+                } else {
+                    dataEventoInput.value = '';
+                }
+                localEventoInput.value = item.localEvento || '';
                 investimentoInput.value = item.investimento;
-                document.getElementById('observacaoInput').value = item.observacao || '';
+                observacaoInput.value = item.observacao || '';
+                contadorObs.textContent = `${observacaoInput.value.length}/80`;
                 historicoModal.classList.add('hidden');
-                mostrarStatus(`Dados de "${item.nomeCliente}" carregados!`, 'text-blue-500');
+                mostrarStatus(`Dados de "${item.nomeCliente}" carregados para edição!`, 'text-blue-500');
             } else if (acao === 'excluir') {
                 const novaLista = lista.filter(p => p.id !== id);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(novaLista));
                 atualizarContadorHistorico();
                 renderizarHistorico(buscaHistoricoInput.value);
+
+                if (APPS_SCRIPT_URL) {
+                    try {
+                        await fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            body: JSON.stringify({ acao: 'excluir', id })
+                        });
+                    } catch (err) {
+                        console.warn('Falha ao excluir na planilha:', err);
+                    }
+                }
             }
         });
 
