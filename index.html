@@ -67,6 +67,11 @@
         </div>
 
         <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-1 text-sm">Quantidade de Pessoas em Média (Opcional)</label>
+            <input type="text" id="qtdPessoasInput" placeholder="Ex: 150 pessoas" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-4 w-full">
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento (R$) *</label>
             <input type="text" id="investimentoInput" placeholder="Ex: 1.450,00" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
@@ -203,6 +208,7 @@
         const tempoShowInput = document.getElementById('tempoShowInput');
         const dataEventoInput = document.getElementById('dataEventoInput');
         const localEventoInput = document.getElementById('localEventoInput');
+        const qtdPessoasInput = document.getElementById('qtdPessoasInput');
         const observacaoInput = document.getElementById('observacaoInput');
         const contadorObs = document.getElementById('contadorObs');
         const acoesPosGeracao = document.getElementById('acoesPosGeracao');
@@ -235,6 +241,7 @@
             selectElement.value = '';
             dataEventoInput.value = '';
             localEventoInput.value = '';
+            qtdPessoasInput.value = '';
             investimentoInput.value = '';
             observacaoInput.value = '';
             contadorObs.textContent = '0/80';
@@ -554,6 +561,7 @@
             const dataEventoRaw = dataEventoInput.value;
             const dataEvento = dataEventoRaw ? dataEventoRaw.split('-').reverse().join('/') : '';
             const localEvento = localEventoInput.value.trim();
+            const qtdPessoas = qtdPessoasInput.value.trim();
             const observacao = observacaoInput.value.trim();
 
             if (!tipoSelecionado || !valorInvestimento || !nomeCliente || !tempoShow) {
@@ -586,6 +594,7 @@
                 investimento: valorInvestimento,
                 dataEvento,
                 localEvento,
+                qtdPessoas,
                 observacao,
                 dataEmissao,
                 dataValidade,
@@ -766,6 +775,7 @@
                 investimento: valorInvestimento,
                 dataEvento,
                 localEvento,
+                qtdPessoas,
                 observacao,
                 dataEmissao,
                 dataValidade
@@ -851,6 +861,12 @@
                 paragrafosContrato.push([
                     { text: "Local / Cidade: ", bold: true },
                     { text: localEvento, bold: false }
+                ]);
+            }
+            if (qtdPessoas) {
+                paragrafosContrato.push([
+                    { text: "Público estimado: ", bold: true },
+                    { text: qtdPessoas, bold: false }
                 ]);
             }
             if (observacao) {
@@ -1293,6 +1309,7 @@
                     dataEventoInput.value = '';
                 }
                 localEventoInput.value = item.localEvento || '';
+                qtdPessoasInput.value = item.qtdPessoas || '';
                 investimentoInput.value = item.investimento;
                 observacaoInput.value = item.observacao || '';
                 contadorObs.textContent = `${observacaoInput.value.length}/80`;
