@@ -21,21 +21,34 @@ export default async function middleware(request) {
     return; // Passa direto pela segurança
   }
 
+  // 0. Rota de logout: encerra a sessão limpando o cookie
+  if (url.pathname === '/logout') {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        'Location': '/',
+        'Set-Cookie': 'sessao_ativa=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict'
+      }
+    });
+  }
+
   // 1. Intercepta o envio do formulário de login (quando clica em "Entrar")
   if (request.method === 'POST' && url.pathname === '/login-auth') {
     const text = await request.text();
     const params = new URLSearchParams(text);
     const user = params.get('usuario');
     const pass = params.get('senha');
+    const permanecer = params.get('permanecer') === '1';
 
     // Valida com as variáveis seguras da Vercel
     if (user === process.env.AUTH_USER && pass === process.env.AUTH_PASS) {
-      // Login aceito: Define o Cookie com validade exata de 1 hora (3600 segundos)
+      // Login aceito: 30 dias se "permanecer conectado", senão 1 hora
+      const maxAge = permanecer ? 2592000 : 3600;
       return new Response(null, {
         status: 302,
         headers: {
           'Location': '/',
-          'Set-Cookie': 'sessao_ativa=true; Max-Age=3600; Path=/; HttpOnly; SameSite=Strict'
+          'Set-Cookie': `sessao_ativa=true; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Strict`
         }
       });
     } else {
@@ -88,19 +101,56 @@ export default async function middleware(request) {
             
             ${erroMsg}
             
-            <form action="/login-auth" method="POST" class="flex flex-col gap-4 w-full">
+            <form id="loginForm" action="/login-auth" method="POST" class="flex flex-col gap-4 w-full">
                 <div>
                     <label class="block text-gray-700 font-bold mb-2">Usuário</label>
-                    <input type="text" name="usuario" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
+                    <input type="text" id="usuarioInput" name="usuario" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
                 </div>
                 <div>
                     <label class="block text-gray-700 font-bold mb-2">Senha</label>
-                    <input type="password" name="senha" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
+                    <input type="password" id="senhaInput" name="senha" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500" required>
+                </div>
+                <div class="flex flex-col gap-2 text-sm text-gray-600">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="salvarLoginChk" class="rounded text-pink-600 focus:ring-pink-500">
+                        <span>Salvar informações de login</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="permanecerChk" name="permanecer" value="1" class="rounded text-pink-600 focus:ring-pink-500">
+                        <span>Permanecer conectado</span>
+                    </label>
                 </div>
                 <button type="submit" class="w-full bg-pink-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-pink-700 transition duration-300">
                     Entrar
                 </button>
             </form>
+
+            <script>
+                (function () {
+                    const userEl = document.getElementById('usuarioInput');
+                    const passEl = document.getElementById('senhaInput');
+                    const salvarEl = document.getElementById('salvarLoginChk');
+                    const formEl = document.getElementById('loginForm');
+                    const key = 'stefane_login_salvo';
+
+                    try {
+                        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+                        if (saved && saved.u) {
+                            userEl.value = saved.u;
+                            passEl.value = saved.p || '';
+                            salvarEl.checked = true;
+                        }
+                    } catch {}
+
+                    formEl.addEventListener('submit', () => {
+                        if (salvarEl.checked) {
+                            localStorage.setItem(key, JSON.stringify({ u: userEl.value, p: passEl.value }));
+                        } else {
+                            localStorage.removeItem(key);
+                        }
+                    });
+                })();
+            </script>
 
             <!-- Rodapé adicionado aqui -->
             <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between items-center w-full text-[10px] text-gray-400">
