@@ -16,6 +16,12 @@
     <meta name="apple-mobile-web-app-title" content="Propostas">
     
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
 
@@ -124,7 +130,7 @@
                 <h2 class="text-base font-bold text-pink-700">Pré-visualização da Proposta</h2>
                 <button id="fecharPreviewBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
             </div>
-            <iframe id="previewFrame" class="flex-1 w-full bg-gray-200"></iframe>
+            <div id="previewPagesContainer" class="flex-1 w-full bg-gray-200 overflow-y-auto p-3 space-y-3"></div>
             <div class="p-3 border-t border-gray-200 flex gap-2 bg-white">
                 <button id="previewBaixarBtn" type="button" class="flex-1 bg-pink-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-pink-700 transition text-sm">Baixar PDF</button>
                 <button id="previewWhatsAppBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-green-700 transition text-sm">WhatsApp</button>
@@ -203,7 +209,7 @@
         const whatsAppUltimaBtn = document.getElementById('whatsAppUltimaBtn');
         const compartilharUltimaBtn = document.getElementById('compartilharUltimaBtn');
         const previewModal = document.getElementById('previewModal');
-        const previewFrame = document.getElementById('previewFrame');
+        const previewPagesContainer = document.getElementById('previewPagesContainer');
         const fecharPreviewBtn = document.getElementById('fecharPreviewBtn');
         const previewBaixarBtn = document.getElementById('previewBaixarBtn');
         const previewWhatsAppBtn = document.getElementById('previewWhatsAppBtn');
@@ -703,11 +709,49 @@
                 const blob = await montarPdfBlob(registro);
                 ultimaProposta = registro;
                 ultimoPdfBlob = blob;
-                if (ultimoPreviewUrl) URL.revokeObjectURL(ultimoPreviewUrl);
-                ultimoPreviewUrl = URL.createObjectURL(blob);
-                previewFrame.src = ultimoPreviewUrl;
+
+                previewPagesContainer.innerHTML = '<p class="text-center text-gray-500 text-sm py-8">Carregando páginas...</p>';
                 previewModal.classList.remove('hidden');
                 statusMsg.classList.add('hidden');
+
+                if (window.pdfjsLib) {
+                    const arrayBuffer = await blob.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    previewPagesContainer.innerHTML = '';
+
+                    for (let num = 1; num <= pdf.numPages; num++) {
+                        const page = await pdf.getPage(num);
+                        const baseViewport = page.getViewport({ scale: 1 });
+                        const larguraAlvo = Math.min(previewPagesContainer.clientWidth - 24, 700) || 340;
+                        const escala = (larguraAlvo / baseViewport.width) * (window.devicePixelRatio || 1.5);
+                        const viewport = page.getViewport({ scale: Math.min(escala, 2.2) });
+
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'bg-white rounded-lg shadow overflow-hidden mx-auto';
+                        wrapper.style.maxWidth = '700px';
+
+                        const label = document.createElement('div');
+                        label.className = 'bg-gray-100 text-gray-500 text-[10px] font-semibold px-3 py-1 text-right';
+                        label.textContent = `Página ${num} de ${pdf.numPages}`;
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        canvas.style.width = '100%';
+                        canvas.style.height = 'auto';
+                        canvas.style.display = 'block';
+
+                        wrapper.appendChild(label);
+                        wrapper.appendChild(canvas);
+                        previewPagesContainer.appendChild(wrapper);
+
+                        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                    }
+                } else {
+                    if (ultimoPreviewUrl) URL.revokeObjectURL(ultimoPreviewUrl);
+                    ultimoPreviewUrl = URL.createObjectURL(blob);
+                    previewPagesContainer.innerHTML = `<iframe src="${ultimoPreviewUrl}" class="w-full h-full min-h-[70vh]"></iframe>`;
+                }
             } catch (error) {
                 console.error(error);
                 mostrarStatus('Erro ao gerar pré-visualização.', 'text-red-500');
