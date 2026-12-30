@@ -966,7 +966,7 @@
 
             const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
             const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
-            const fontCursivaNegrito = await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic);
+            const fontCursiva = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
             const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
             const pages = pdfDoc.getPages();
@@ -1207,11 +1207,12 @@
 
             cursorY -= (alturaCard2 + 0.25 * cmParaPt);
 
-            // === CARD #F986B0: MENSAGEM DE EXPERIÊNCIA (CURSIVA EM NEGRITO) ===
+            // === CARD #F986B0: MENSAGEM DE EXPERIÊNCIA (CURSIVA SEM NEGRITO + NOTA MUSICAL) ===
             const corExperiencia = rgb(249 / 255, 134 / 255, 176 / 255); // #F986B0
             const textoExperiencia = 'Levamos pra vocês uma experiência única através da música.';
             let tamanhoExperiencia = Math.max(12.5, Math.min(16, larguraPagina * 0.023));
-            while (tamanhoExperiencia > 9.5 && fontCursivaNegrito.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
+            const larguraNota = 14;
+            while (tamanhoExperiencia > 9.5 && (fontCursiva.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) + larguraNota) > larguraTextoUtil) {
                 tamanhoExperiencia -= 0.5;
             }
             const alturaCardExp = (0.28 * cmParaPt) * 2 + tamanhoExperiencia + 4;
@@ -1223,14 +1224,22 @@
                 color: corExperiencia,
                 opacity: 0.98,
             });
-            const expW = fontCursivaNegrito.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
+            const expW = fontCursiva.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
+            const expX = margemX + (larguraCard - expW - larguraNota) / 2;
+            const expY = cursorY - (alturaCardExp / 2) - (tamanhoExperiencia / 3);
             propostaPage.drawText(textoExperiencia, {
-                x: margemX + (larguraCard - expW) / 2,
-                y: cursorY - (alturaCardExp / 2) - (tamanhoExperiencia / 3),
+                x: expX,
+                y: expY,
                 size: tamanhoExperiencia,
-                font: fontCursivaNegrito,
+                font: fontCursiva,
                 color: corBranco,
             });
+            // Ícone vetorial de nota musical (compatível com todos os leitores de PDF)
+            const notaX = expX + expW + 7;
+            const notaY = expY + 2;
+            propostaPage.drawEllipse({ x: notaX, y: notaY, xScale: 2.6, yScale: 2.0, color: corBranco });
+            propostaPage.drawLine({ start: { x: notaX + 2.2, y: notaY + 0.5 }, end: { x: notaX + 2.2, y: notaY + 10 }, thickness: 1.1, color: corBranco });
+            propostaPage.drawLine({ start: { x: notaX + 2.2, y: notaY + 10 }, end: { x: notaX + 6.5, y: notaY + 7.5 }, thickness: 1.4, color: corBranco });
 
             cursorY -= (alturaCardExp + 0.28 * cmParaPt);
 
