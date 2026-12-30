@@ -169,7 +169,10 @@
                     <h2 class="text-lg font-bold text-pink-700">Propostas Geradas</h2>
                     <p id="statusSyncNuvem" class="text-[10px] text-gray-500">Salvo localmente</p>
                 </div>
-                <button id="fecharHistoricoBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
+                <div class="flex items-center gap-1">
+                    <button id="recarregarHistoricoBtn" type="button" title="Atualizar listagem" aria-label="Atualizar listagem" class="text-pink-700 hover:bg-pink-100 rounded-full p-1.5 text-lg leading-none font-bold transition">&#8635;</button>
+                    <button id="fecharHistoricoBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
+                </div>
             </div>
             <!-- Resumo do funil comercial -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-white border-b border-gray-100 text-center">
@@ -1300,6 +1303,7 @@
         // === HISTÓRICO DE PROPOSTAS (localStorage + Google Sheets opcional) ===
         const STORAGE_KEY = 'stefane_propostas_historico';
         const abrirHistoricoBtn = document.getElementById('abrirHistoricoBtn');
+        const recarregarHistoricoBtn = document.getElementById('recarregarHistoricoBtn');
         const fecharHistoricoBtn = document.getElementById('fecharHistoricoBtn');
         const historicoModal = document.getElementById('historicoModal');
         const listaHistorico = document.getElementById('listaHistorico');
@@ -1331,7 +1335,7 @@
 
             const agora = new Date();
             const mesAnoAtual = `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
-            const doMes = lista.filter(i => (i.dataEmissao || '').endsWith(mesAnoAtual));
+            const doMes = lista.filter(i => normalizarData(i.dataEmissao).endsWith(mesAnoAtual));
             const fechadas = lista.filter(i => i.status === 'Fechada');
             const taxa = lista.length > 0 ? Math.round((fechadas.length / lista.length) * 100) : 0;
 
@@ -1443,6 +1447,12 @@
             atualizarContadorHistorico();
             historicoModal.classList.remove('hidden');
             sincronizarHistoricoDaPlanilha();
+        });
+
+        recarregarHistoricoBtn.addEventListener('click', async () => {
+            recarregarHistoricoBtn.classList.add('animate-spin');
+            await sincronizarHistoricoDaPlanilha();
+            recarregarHistoricoBtn.classList.remove('animate-spin');
         });
 
         fecharHistoricoBtn.addEventListener('click', () => {
