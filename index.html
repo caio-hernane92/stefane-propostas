@@ -751,12 +751,12 @@
             const margemX = 1.4 * cmParaPt;
             const larguraCard = larguraPagina - (2 * margemX);
             const paddingX = 0.7 * cmParaPt;
-            const paddingY = 0.55 * cmParaPt;
+            const paddingY = 0.45 * cmParaPt;
             const larguraTextoUtil = larguraCard - (2 * paddingX);
 
             // A faixa branca com o título "PROPOSTA COMERCIAL" ocupa ~24% do topo.
             // Iniciamos os cards com folga dentro da área rosa.
-            let cursorY = alturaPagina * 0.725;
+            let cursorY = alturaPagina * 0.735;
 
             // === CARD 1: APRESENTAÇÃO E CONDIÇÕES ===
             const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
@@ -882,10 +882,11 @@
                 textoY -= espParagrafo;
             });
 
-            cursorY -= (alturaCard1 + 0.55 * cmParaPt);
+            cursorY -= (alturaCard1 + 0.35 * cmParaPt);
 
-            // === CARD 2: FORMATO DO SHOW (UMA LINHA ÚNICA POR ITEM) ===
-            const tamanhoEntregaBase = Math.max(13, Math.min(17, larguraPagina * 0.024));
+            // === CARD 2: FORMATO DO SHOW (UMA LINHA ÚNICA POR ITEM, COMPACTO) ===
+            const paddingYCard2 = 0.32 * cmParaPt;
+            const tamanhoEntregaBase = Math.max(12, Math.min(15.5, larguraPagina * 0.022));
             const tamanhoTituloCard2 = tamanhoEntregaBase + 3;
             const itensEntregas = (entregas || []).map(item => {
                 const textoLimpo = String(item).replace(/\s+/g, ' ').replace(/^•\s*/, '').trim();
@@ -897,8 +898,8 @@
                 return { texto: textoLimpo, tamanho: tamanhoItem };
             });
 
-            const espLinhaEntrega = tamanhoEntregaBase * 1.45;
-            const alturaCard2 = paddingY * 2 + tamanhoTituloCard2 + 12 + Math.max(1, itensEntregas.length) * espLinhaEntrega;
+            const espLinhaEntrega = tamanhoEntregaBase * 1.28;
+            const alturaCard2 = paddingYCard2 * 2 + tamanhoTituloCard2 + 8 + Math.max(1, itensEntregas.length) * espLinhaEntrega;
 
             propostaPage.drawRectangle({
                 x: margemX,
@@ -916,7 +917,7 @@
                 color: corRosa,
             });
 
-            let entregasY = cursorY - paddingY - tamanhoTituloCard2 + 2;
+            let entregasY = cursorY - paddingYCard2 - tamanhoTituloCard2 + 2;
             propostaPage.drawText('FORMATO DO SHOW', {
                 x: margemX + paddingX,
                 y: entregasY,
@@ -924,7 +925,7 @@
                 font: fontNegrito,
                 color: corRosa,
             });
-            entregasY -= (tamanhoTituloCard2 + 12);
+            entregasY -= (tamanhoTituloCard2 + 8);
 
             itensEntregas.forEach(item => {
                 propostaPage.drawText('•', {
@@ -944,7 +945,7 @@
                 entregasY -= espLinhaEntrega;
             });
 
-            cursorY -= (alturaCard2 + 0.55 * cmParaPt);
+            cursorY -= (alturaCard2 + 0.35 * cmParaPt);
 
             // === CARD 3: INVESTIMENTO (DESTAQUE) ===
             const tamanhoValor = Math.max(28, Math.min(44, larguraPagina * 0.068));
