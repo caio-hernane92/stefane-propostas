@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stefane-pwa-v3';
+const CACHE_NAME = 'stefane-pwa-v4';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/logo.png',
