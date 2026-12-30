@@ -55,14 +55,21 @@
             </select>
         </div>
 
-        <div class="mb-4 w-full">
-            <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento (Opcional)</label>
-            <input type="date" id="dataEventoInput" class="w-full min-w-0 max-w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+        <div class="mb-4 w-full flex gap-3">
+            <div class="flex-1 min-w-0">
+                <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento</label>
+                <input type="date" id="dataEventoInput" class="w-full min-w-0 max-w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+            <div class="w-28 shrink-0">
+                <label class="block text-gray-700 font-bold mb-1 text-sm">Horário</label>
+                <input type="text" id="horarioEventoInput" maxlength="5" inputmode="numeric" placeholder="hh:mm" class="w-full px-3 py-2 border rounded-lg text-sm text-center focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
         </div>
 
-        <div class="mb-4 w-full">
+        <div class="mb-4 w-full relative">
             <label class="block text-gray-700 font-bold mb-1 text-sm">Cidade / Local (Opcional)</label>
-            <input type="text" id="localEventoInput" placeholder="Ex: Goiânia - GO" class="w-full min-w-0 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            <input type="text" id="localEventoInput" autocomplete="off" placeholder="Digite a cidade (ex: Goiânia)..." class="w-full min-w-0 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            <div id="sugestoesCidade" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto text-sm"></div>
         </div>
 
         <div class="mb-4 w-full">
@@ -237,7 +244,9 @@
         const nomeClienteInput = document.getElementById('nomeClienteInput');
         const tempoShowInput = document.getElementById('tempoShowInput');
         const dataEventoInput = document.getElementById('dataEventoInput');
+        const horarioEventoInput = document.getElementById('horarioEventoInput');
         const localEventoInput = document.getElementById('localEventoInput');
+        const sugestoesCidade = document.getElementById('sugestoesCidade');
         const formatoEventoInput = document.getElementById('formatoEventoInput');
         const contadorFormatoEvento = document.getElementById('contadorFormatoEvento');
         const qtdPessoasInput = document.getElementById('qtdPessoasInput');
@@ -271,12 +280,82 @@
             contadorFormatoEvento.textContent = `${formatoEventoInput.value.length}/60`;
         });
 
+        // Máscara automática hh:mm (24h) para Horário do Evento
+        horarioEventoInput.addEventListener('input', (e) => {
+            let digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+            if (digits.length >= 2) {
+                const hh = Math.min(23, parseInt(digits.slice(0, 2), 10));
+                digits = String(hh).padStart(2, '0') + digits.slice(2);
+            }
+            if (digits.length >= 3) {
+                const mmFirst = Math.min(5, parseInt(digits[2], 10));
+                digits = digits.slice(0, 2) + String(mmFirst) + digits.slice(3);
+            }
+            e.target.value = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+        });
+
+        // Autocomplete de Cidade / Estado (API oficial do IBGE)
+        let listaCidadesIBGE = [];
+        let cidadesCarregando = false;
+        async function carregarCidadesIBGE() {
+            if (listaCidadesIBGE.length > 0 || cidadesCarregando) return;
+            cidadesCarregando = true;
+            try {
+                const res = await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome');
+                const data = await res.json();
+                listaCidadesIBGE = data.map(m => {
+                    const uf = m.microrregiao?.mesorregiao?.UF?.sigla || '';
+                    return uf ? `${m.nome} - ${uf}` : m.nome;
+                });
+            } catch (err) {
+                console.warn('Não foi possível carregar cidades do IBGE:', err);
+            } finally {
+                cidadesCarregando = false;
+            }
+        }
+        carregarCidadesIBGE();
+
+        localEventoInput.addEventListener('input', () => {
+            const termo = localEventoInput.value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            if (termo.length < 2) {
+                sugestoesCidade.classList.add('hidden');
+                return;
+            }
+            if (listaCidadesIBGE.length === 0) carregarCidadesIBGE();
+            const resultados = listaCidadesIBGE
+                .filter(c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(termo))
+                .slice(0, 8);
+            if (resultados.length === 0) {
+                sugestoesCidade.classList.add('hidden');
+                return;
+            }
+            sugestoesCidade.innerHTML = resultados.map(c =>
+                `<button type="button" class="w-full text-left px-3 py-2 hover:bg-pink-50 border-b border-gray-100 last:border-0 text-gray-700">${c}</button>`
+            ).join('');
+            sugestoesCidade.classList.remove('hidden');
+        });
+
+        sugestoesCidade.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            localEventoInput.value = btn.textContent;
+            sugestoesCidade.classList.add('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!localEventoInput.contains(e.target) && !sugestoesCidade.contains(e.target)) {
+                sugestoesCidade.classList.add('hidden');
+            }
+        });
+
         limparBtn.addEventListener('click', () => {
             nomeClienteInput.value = '';
             tempoShowInput.value = '';
             selectElement.value = '';
             dataEventoInput.value = '';
+            horarioEventoInput.value = '';
             localEventoInput.value = '';
+            sugestoesCidade.classList.add('hidden');
             formatoEventoInput.value = '';
             contadorFormatoEvento.textContent = '0/60';
             qtdPessoasInput.value = '';
@@ -598,6 +677,7 @@
             const valorInvestimento = document.getElementById('investimentoInput').value.trim();
             const dataEventoRaw = dataEventoInput.value;
             const dataEvento = dataEventoRaw ? dataEventoRaw.split('-').reverse().join('/') : '';
+            const horarioEvento = horarioEventoInput.value.trim();
             const localEvento = localEventoInput.value.trim();
             const formatoEvento = formatoEventoInput.value.trim();
             const qtdPessoas = qtdPessoasInput.value.trim();
@@ -632,6 +712,7 @@
                 entregas: entregasParaInserir.map(item => item.entrega),
                 investimento: valorInvestimento,
                 dataEvento,
+                horarioEvento,
                 localEvento,
                 formatoEvento,
                 qtdPessoas,
@@ -814,6 +895,7 @@
                 entregas,
                 investimento: valorInvestimento,
                 dataEvento,
+                horarioEvento,
                 localEvento,
                 formatoEvento,
                 qtdPessoas,
@@ -845,13 +927,12 @@
 
             const margemX = 1.4 * cmParaPt;
             const larguraCard = larguraPagina - (2 * margemX);
-            const paddingX = 0.7 * cmParaPt;
-            const paddingY = 0.45 * cmParaPt;
+            const paddingX = 0.65 * cmParaPt;
+            const paddingY = 0.34 * cmParaPt;
             const larguraTextoUtil = larguraCard - (2 * paddingX);
 
-            // A faixa branca com o título "PROPOSTA COMERCIAL" ocupa ~24% do topo.
-            // Iniciamos os cards com folga dentro da área rosa.
-            let cursorY = alturaPagina * 0.735;
+            // Inicia logo abaixo do cabeçalho branco com folga para caber todos os 4 cards sem cortar
+            let cursorY = alturaPagina * 0.745;
 
             // === CARD 1: APRESENTAÇÃO E CONDIÇÕES ===
             const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
@@ -896,9 +977,15 @@
             ];
 
             if (dataEvento) {
+                const textoDataHorario = horarioEvento ? `${dataEvento} às ${horarioEvento}` : dataEvento;
                 paragrafosContrato.push([
                     { text: "Data do Evento: ", bold: true },
-                    { text: dataEvento, bold: false }
+                    { text: textoDataHorario, bold: false }
+                ]);
+            } else if (horarioEvento) {
+                paragrafosContrato.push([
+                    { text: "Horário do Evento: ", bold: true },
+                    { text: horarioEvento, bold: false }
                 ]);
             }
             if (localEvento) {
@@ -926,9 +1013,9 @@
                 ]);
             }
 
-            const tamanhoContrato = Math.max(11, Math.min(13.5, larguraPagina * 0.0195));
-            const espLinhaContrato = tamanhoContrato * 1.4;
-            const espParagrafo = tamanhoContrato * 0.65;
+            const tamanhoContrato = Math.max(9.5, Math.min(11.8, larguraPagina * 0.017));
+            const espLinhaContrato = tamanhoContrato * 1.28;
+            const espParagrafo = tamanhoContrato * 0.42;
             const tamanhoTituloCard1 = tamanhoContrato + 3;
 
             // Calcula altura exata do Card 1
@@ -1055,42 +1142,43 @@
                 entregasY -= espLinhaEntrega;
             });
 
-            cursorY -= (alturaCard2 + 0.30 * cmParaPt);
+            cursorY -= (alturaCard2 + 0.25 * cmParaPt);
 
-            // === CARD ROXO: MENSAGEM DE EXPERIÊNCIA ===
-            const corRoxo = rgb(0.49, 0.23, 0.93); // #7c3aed
+            // === CARD #F986B0: MENSAGEM DE EXPERIÊNCIA ===
+            const corExperiencia = rgb(249 / 255, 134 / 255, 176 / 255); // #F986B0
             const textoExperiencia = 'Levamos pra vocês uma experiência única através da música.';
-            let tamanhoExperiencia = Math.max(12, Math.min(15.5, larguraPagina * 0.022));
-            while (tamanhoExperiencia > 9.5 && fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
+            let tamanhoExperiencia = Math.max(11.5, Math.min(14.5, larguraPagina * 0.0205));
+            while (tamanhoExperiencia > 9 && fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
                 tamanhoExperiencia -= 0.5;
             }
-            const alturaCardRoxo = (0.30 * cmParaPt) * 2 + tamanhoExperiencia + 4;
+            const alturaCardExp = (0.24 * cmParaPt) * 2 + tamanhoExperiencia + 4;
             propostaPage.drawRectangle({
                 x: margemX,
-                y: cursorY - alturaCardRoxo,
+                y: cursorY - alturaCardExp,
                 width: larguraCard,
-                height: alturaCardRoxo,
-                color: corRoxo,
-                opacity: 0.96,
+                height: alturaCardExp,
+                color: corExperiencia,
+                opacity: 0.98,
             });
             const expW = fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
             propostaPage.drawText(textoExperiencia, {
                 x: margemX + (larguraCard - expW) / 2,
-                y: cursorY - (alturaCardRoxo / 2) - (tamanhoExperiencia / 3),
+                y: cursorY - (alturaCardExp / 2) - (tamanhoExperiencia / 3),
                 size: tamanhoExperiencia,
                 font: fontItalico,
                 color: corBranco,
             });
 
-            cursorY -= (alturaCardRoxo + 0.30 * cmParaPt);
+            cursorY -= (alturaCardExp + 0.25 * cmParaPt);
 
             // === CARD 3: INVESTIMENTO (DESTAQUE) ===
-            const tamanhoValor = Math.max(28, Math.min(44, larguraPagina * 0.068));
-            const tamanhoExtenso = Math.max(11, Math.min(15, larguraPagina * 0.022));
+            const paddingYCard3 = 0.30 * cmParaPt;
+            const tamanhoValor = Math.max(24, Math.min(36, larguraPagina * 0.056));
+            const tamanhoExtenso = Math.max(10, Math.min(13.5, larguraPagina * 0.019));
             const tamanhoTituloCard3 = tamanhoExtenso + 3;
             const textoPorExtensoRaw = String(numeroParaExtensoReais(valorInvestimento)).trim();
             const textoExtensoFmt = textoPorExtensoRaw.startsWith('(') ? textoPorExtensoRaw : `(${textoPorExtensoRaw})`;
-            const alturaCard3 = paddingY * 2 + tamanhoTituloCard3 + 10 + tamanhoValor + 8 + tamanhoExtenso;
+            const alturaCard3 = paddingYCard3 * 2 + tamanhoTituloCard3 + 6 + tamanhoValor + 6 + tamanhoExtenso;
 
             propostaPage.drawRectangle({
                 x: margemX,
@@ -1106,7 +1194,7 @@
                 return margemX + (larguraCard - w) / 2;
             };
 
-            let investY = cursorY - paddingY - tamanhoTituloCard3 + 2;
+            let investY = cursorY - paddingYCard3 - tamanhoTituloCard3 + 2;
             const labelInvest = 'INVESTIMENTO TOTAL';
             propostaPage.drawText(labelInvest, {
                 x: investCenterX(labelInvest, fontNegrito, tamanhoTituloCard3),
@@ -1385,6 +1473,7 @@
                 } else {
                     dataEventoInput.value = '';
                 }
+                horarioEventoInput.value = item.horarioEvento || '';
                 localEventoInput.value = item.localEvento || '';
                 formatoEventoInput.value = item.formatoEvento || '';
                 contadorFormatoEvento.textContent = `${formatoEventoInput.value.length}/60`;
