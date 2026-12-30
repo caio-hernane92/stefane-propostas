@@ -910,6 +910,7 @@
 
             const fontNegrito = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
             const fontItalico = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+            const fontCursivaNegrito = await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic);
             const fontNormal = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
             const pages = pdfDoc.getPages();
@@ -931,8 +932,8 @@
             const paddingY = 0.34 * cmParaPt;
             const larguraTextoUtil = larguraCard - (2 * paddingX);
 
-            // Inicia mais alto para dar destaque ao Card 1 e acomodar todos os cards com folga
-            let cursorY = alturaPagina * 0.76;
+            // Inicia bem próximo ao cabeçalho branco para eliminar espaço vazio
+            let cursorY = alturaPagina * 0.785;
 
             // === CARD 1: APRESENTAÇÃO E CONDIÇÕES ===
             const tempoShowExtenso = numeroParaExtensoPequeno(tempoShow);
@@ -1144,14 +1145,14 @@
 
             cursorY -= (alturaCard2 + 0.25 * cmParaPt);
 
-            // === CARD #F986B0: MENSAGEM DE EXPERIÊNCIA ===
+            // === CARD #F986B0: MENSAGEM DE EXPERIÊNCIA (CURSIVA EM NEGRITO) ===
             const corExperiencia = rgb(249 / 255, 134 / 255, 176 / 255); // #F986B0
             const textoExperiencia = 'Levamos pra vocês uma experiência única através da música.';
-            let tamanhoExperiencia = Math.max(11.5, Math.min(14.5, larguraPagina * 0.0205));
-            while (tamanhoExperiencia > 9 && fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
+            let tamanhoExperiencia = Math.max(12.5, Math.min(16, larguraPagina * 0.023));
+            while (tamanhoExperiencia > 9.5 && fontCursivaNegrito.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia) > larguraTextoUtil) {
                 tamanhoExperiencia -= 0.5;
             }
-            const alturaCardExp = (0.24 * cmParaPt) * 2 + tamanhoExperiencia + 4;
+            const alturaCardExp = (0.28 * cmParaPt) * 2 + tamanhoExperiencia + 4;
             propostaPage.drawRectangle({
                 x: margemX,
                 y: cursorY - alturaCardExp,
@@ -1160,21 +1161,21 @@
                 color: corExperiencia,
                 opacity: 0.98,
             });
-            const expW = fontItalico.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
+            const expW = fontCursivaNegrito.widthOfTextAtSize(textoExperiencia, tamanhoExperiencia);
             propostaPage.drawText(textoExperiencia, {
                 x: margemX + (larguraCard - expW) / 2,
                 y: cursorY - (alturaCardExp / 2) - (tamanhoExperiencia / 3),
                 size: tamanhoExperiencia,
-                font: fontItalico,
+                font: fontCursivaNegrito,
                 color: corBranco,
             });
 
-            cursorY -= (alturaCardExp + 0.25 * cmParaPt);
+            cursorY -= (alturaCardExp + 0.28 * cmParaPt);
 
             // === CARD 3: INVESTIMENTO (DESTAQUE, SEM SOBREPOR A LOGO ST) ===
-            const paddingYCard3 = 0.48 * cmParaPt;
-            const tamanhoValor = Math.max(30, Math.min(42, larguraPagina * 0.065));
-            const tamanhoExtenso = Math.max(11, Math.min(15, larguraPagina * 0.021));
+            const paddingYCard3 = 0.52 * cmParaPt;
+            const tamanhoValor = Math.max(32, Math.min(48, larguraPagina * 0.072));
+            const tamanhoExtenso = Math.max(12, Math.min(16, larguraPagina * 0.023));
             const tamanhoTituloCard3 = tamanhoExtenso + 3;
             const textoPorExtensoRaw = String(numeroParaExtensoReais(valorInvestimento)).trim();
             const textoExtensoFmt = textoPorExtensoRaw.startsWith('(') ? textoPorExtensoRaw : `(${textoPorExtensoRaw})`;
