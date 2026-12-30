@@ -55,15 +55,14 @@
             </select>
         </div>
 
-        <div class="mb-4 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-                <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento (Opcional)</label>
-                <input type="date" id="dataEventoInput" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
-            </div>
-            <div>
-                <label class="block text-gray-700 font-bold mb-1 text-sm">Cidade / Local (Opcional)</label>
-                <input type="text" id="localEventoInput" placeholder="Ex: Goiânia - GO" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
-            </div>
+        <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-1 text-sm">Data do Evento (Opcional)</label>
+            <input type="date" id="dataEventoInput" class="w-full min-w-0 max-w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+        </div>
+
+        <div class="mb-4 w-full">
+            <label class="block text-gray-700 font-bold mb-1 text-sm">Cidade / Local (Opcional)</label>
+            <input type="text" id="localEventoInput" placeholder="Ex: Goiânia - GO" class="w-full min-w-0 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
         <div class="mb-4 w-full">
@@ -127,6 +126,10 @@
             </div>
         </div>
 
+        <button id="atualizarAppBtn" type="button" class="mt-2 w-full bg-gray-50 text-gray-500 border border-gray-200 font-semibold py-1.5 px-3 rounded-lg hover:bg-gray-100 transition duration-300 text-[11px]">
+            &#8635; Atualizar aplicativo / buscar última versão
+        </button>
+
         <p id="statusMsg" class="text-center mt-4 text-sm font-semibold hidden w-full"></p>
 
         <!-- Rodapé do formulário atualizado com símbolo ® -->
@@ -187,7 +190,7 @@
     </div>
 
     <!-- Script de Registro do Service Worker para modo Offline -->
-    <script>
+        <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('sw.js')
@@ -195,6 +198,25 @@
                 .catch(err => console.error('Erro no Service Worker:', err));
             });
         }
+
+        document.getElementById('atualizarAppBtn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('atualizarAppBtn');
+            btn.textContent = 'Atualizando...';
+            btn.disabled = true;
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.update()));
+                }
+            } catch (e) {
+                console.warn('Erro ao limpar cache:', e);
+            }
+            window.location.href = window.location.pathname + '?v=' + Date.now();
+        });
     </script>
 
     <script type="module">
