@@ -97,6 +97,12 @@
             <input type="text" id="observacaoInput" maxlength="80" placeholder="Máximo de 80 caracteres" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
         </div>
 
+        <!-- Banner de modo edição -->
+        <div id="bannerEdicao" class="hidden mb-3 w-full px-3 py-2 bg-amber-50 border border-amber-300 rounded-lg flex items-center justify-between gap-2 text-xs text-amber-800">
+            <span id="textoBannerEdicao" class="font-semibold">Editando proposta...</span>
+            <button id="cancelarEdicaoBtn" type="button" class="underline font-bold hover:text-amber-900">Cancelar</button>
+        </div>
+
         <div class="w-full flex gap-2">
             <button id="visualizarBtn" type="button" class="flex-1 bg-pink-100 text-pink-700 font-bold py-2 px-2 rounded-lg hover:bg-pink-200 transition duration-300 text-xs sm:text-sm">
                 Visualizar
@@ -207,7 +213,12 @@
                 </div>
             </div>
             <div class="p-3 border-b border-gray-100 space-y-2">
-                <input type="text" id="buscaHistoricoInput" placeholder="Buscar por nome do cliente ou data (ex.: 30/12/2026)..." class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                <div class="flex gap-2">
+                    <input type="text" id="buscaHistoricoInput" placeholder="Buscar por cliente ou data..." class="flex-1 min-w-0 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    <select id="filtroMesSelect" class="px-2 py-2 border rounded-lg text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        <option value="">Todos os meses</option>
+                    </select>
+                </div>
                 <div class="flex flex-wrap items-center gap-1.5" id="filtrosStatusContainer">
                     <button type="button" data-filtro-status="" class="filtro-status-btn px-2 py-0.5 text-[10px] font-bold rounded-full bg-pink-600 text-white transition">Todas</button>
                     <button type="button" data-filtro-status="Enviada" class="filtro-status-btn px-2 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-blue-50 transition">Enviadas</button>
@@ -292,6 +303,23 @@
         let ultimaProposta = null;
         let ultimoPdfBlob = null;
         let ultimoPreviewUrl = null;
+        let idEmEdicao = null;
+        let propostaOriginalEdicao = null;
+
+        const bannerEdicao = document.getElementById('bannerEdicao');
+        const textoBannerEdicao = document.getElementById('textoBannerEdicao');
+        const cancelarEdicaoBtn = document.getElementById('cancelarEdicaoBtn');
+
+        function sairModoEdicao() {
+            idEmEdicao = null;
+            propostaOriginalEdicao = null;
+            bannerEdicao.classList.add('hidden');
+        }
+
+        cancelarEdicaoBtn.addEventListener('click', () => {
+            sairModoEdicao();
+            mostrarStatus('Edição cancelada.', 'text-gray-500');
+        });
 
         document.querySelectorAll('.tempo-chip').forEach(chip => {
             chip.addEventListener('click', () => {
@@ -395,6 +423,7 @@
         });
 
         limparBtn.addEventListener('click', () => {
+            sairModoEdicao();
             nomeClienteInput.value = '';
             tempoShowInput.value = '';
             selectElement.value = '';
@@ -760,7 +789,7 @@
             const nomeArquivo = `Proposta_Comercial_${nomeSanitizado}_${dataArquivo}.pdf`;
 
             return {
-                id: Date.now().toString(),
+                id: idEmEdicao || Date.now().toString(),
                 nomeCliente,
                 tempoShow,
                 tipo: tipoSelecionado,
@@ -772,9 +801,9 @@
                 formatoEvento,
                 qtdPessoas,
                 observacao,
-                dataEmissao,
-                dataValidade,
-                status: 'Enviada',
+                dataEmissao: (propostaOriginalEdicao && normalizarData(propostaOriginalEdicao.dataEmissao)) || dataEmissao,
+                dataValidade: (propostaOriginalEdicao && normalizarData(propostaOriginalEdicao.dataValidade)) || dataValidade,
+                status: (propostaOriginalEdicao && propostaOriginalEdicao.status) || 'Enviada',
                 nomeArquivo
             };
         }
@@ -1363,7 +1392,9 @@
         const resumoConversao = document.getElementById('resumoConversao');
         const exportarCsvBtn = document.getElementById('exportarCsvBtn');
         const filtrosStatusContainer = document.getElementById('filtrosStatusContainer');
+        const filtroMesSelect = document.getElementById('filtroMesSelect');
         let filtroStatusAtivo = '';
+        let filtroMesAtivo = '';
 
         const CORES_STATUS = {
             'Enviada': 'bg-blue-100 text-blue-700',
@@ -1380,13 +1411,36 @@
             }
         }
 
-        function atualizarContadorHistorico() {
+        function popularFiltroMeses() {
             const lista = lerHistorico();
-            contadorHistorico.textContent = lista.length;
+            const mesesSet = new Set();
+            lista.forEach(item => {
+                const dt = normalizarData(item.dataEmissao);
+                if (/^\d{2}\/\d{2}\/\d{4}$/.test(dt)) {
+                    mesesSet.add(dt.slice(3)); // MM/AAAA
+                }
+            });
+            const meses = Array.from(mesesSet).sort((a, b) => {
+                const [ma, ya] = a.split('/').map(Number);
+                const [mb, yb] = b.split('/').map(Number);
+                return (yb * 100 + mb) - (ya * 100 + ma);
+            });
+            const atual = filtroMesSelect.value;
+            filtroMesSelect.innerHTML = '<option value="">Todos os meses</option>' +
+                meses.map(m => `<option value="${m}" ${m === atual ? 'selected' : ''}>${m}</option>`).join('');
+        }
+
+        function atualizarContadorHistorico() {
+            const listaTotal = lerHistorico();
+            contadorHistorico.textContent = listaTotal.length;
+
+            const lista = filtroMesAtivo
+                ? listaTotal.filter(i => normalizarData(i.dataEmissao).endsWith(filtroMesAtivo))
+                : listaTotal;
 
             const agora = new Date();
-            const mesAnoAtual = `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
-            const doMes = lista.filter(i => normalizarData(i.dataEmissao).endsWith(mesAnoAtual));
+            const mesAnoRef = filtroMesAtivo || `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
+            const doMes = listaTotal.filter(i => normalizarData(i.dataEmissao).endsWith(mesAnoRef));
             const enviadas = lista.filter(i => (i.status || 'Enviada') === 'Enviada');
             const negociacao = lista.filter(i => i.status === 'Em negociação');
             const fechadas = lista.filter(i => i.status === 'Fechada');
@@ -1429,22 +1483,30 @@
 
         async function salvarPropostaNoHistorico(registro) {
             const lista = lerHistorico();
-            // Evita duplicar se clicou em baixar no preview
-            if (!lista.some(i => i.id === registro.id)) {
-                lista.unshift(registro);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 100)));
-                atualizarContadorHistorico();
+            const idx = lista.findIndex(i => i.id === registro.id);
+            const ehAtualizacao = idx !== -1;
 
-                if (APPS_SCRIPT_URL) {
-                    try {
-                        await fetch(APPS_SCRIPT_URL, {
-                            method: 'POST',
-                            body: JSON.stringify({ acao: 'salvar', proposta: registro })
-                        });
-                    } catch (err) {
-                        console.warn('Falha ao salvar na planilha:', err);
-                    }
+            if (ehAtualizacao) {
+                lista[idx] = registro;
+            } else {
+                lista.unshift(registro);
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 100)));
+            atualizarContadorHistorico();
+            popularFiltroMeses();
+
+            if (APPS_SCRIPT_URL) {
+                try {
+                    await fetch(APPS_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ acao: ehAtualizacao ? 'atualizar' : 'salvar', proposta: registro })
+                    });
+                } catch (err) {
+                    console.warn('Falha ao salvar/atualizar na planilha:', err);
                 }
+            }
+            if (ehAtualizacao && idEmEdicao === registro.id) {
+                sairModoEdicao();
             }
         }
 
@@ -1471,6 +1533,7 @@
             const lista = lerHistorico().filter(item => {
                 const statusItem = item.status || 'Enviada';
                 if (filtroStatusAtivo && statusItem !== filtroStatusAtivo) return false;
+                if (filtroMesAtivo && !normalizarData(item.dataEmissao).endsWith(filtroMesAtivo)) return false;
                 return (
                     (item.nomeCliente || '').toLowerCase().includes(termo) ||
                     normalizarData(item.dataEmissao).toLowerCase().includes(termo) ||
@@ -1514,6 +1577,7 @@
                         <button type="button" data-acao="visualizar" data-id="${item.id}" class="flex-1 bg-pink-100 text-pink-700 text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-200 transition">Visualizar</button>
                         <button type="button" data-acao="baixar" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-700 transition">PDF</button>
                         <button type="button" data-acao="whatsapp" data-id="${item.id}" class="flex-1 bg-green-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-green-700 transition">WhatsApp</button>
+                        <button type="button" data-acao="editar" data-id="${item.id}" class="flex-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-amber-100 transition">Editar</button>
                         <button type="button" data-acao="carregar" data-id="${item.id}" class="flex-1 bg-gray-100 text-gray-700 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-gray-200 transition">Duplicar</button>
                         <button type="button" data-acao="excluir" data-id="${item.id}" class="bg-red-50 text-red-600 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-red-100 transition">Excluir</button>
                     </div>
@@ -1523,10 +1587,17 @@
 
         abrirHistoricoBtn.addEventListener('click', () => {
             buscaHistoricoInput.value = '';
+            popularFiltroMeses();
             renderizarHistorico();
             atualizarContadorHistorico();
             historicoModal.classList.remove('hidden');
             sincronizarHistoricoDaPlanilha();
+        });
+
+        filtroMesSelect.addEventListener('change', (e) => {
+            filtroMesAtivo = e.target.value;
+            atualizarContadorHistorico();
+            renderizarHistorico(buscaHistoricoInput.value);
         });
 
         recarregarHistoricoBtn.addEventListener('click', async () => {
@@ -1632,12 +1703,14 @@
                 }
             } else if (acao === 'whatsapp') {
                 abrirWhatsAppProposta(item);
-            } else if (acao === 'carregar') {
+            } else if (acao === 'editar' || acao === 'carregar') {
                 nomeClienteInput.value = item.nomeCliente;
                 tempoShowInput.value = item.tempoShow;
                 document.getElementById('tipoSelect').value = item.tipo;
-                if (item.dataEvento && item.dataEvento.includes('/')) {
-                    const [d, m, y] = item.dataEvento.split('/');
+                atualizarVisibilidadeCampos();
+                const dtEvNorm = normalizarData(item.dataEvento);
+                if (dtEvNorm && dtEvNorm.includes('/')) {
+                    const [d, m, y] = dtEvNorm.split('/');
                     dataEventoInput.value = `${y}-${m}-${d}`;
                 } else {
                     dataEventoInput.value = '';
@@ -1651,7 +1724,17 @@
                 observacaoInput.value = item.observacao || '';
                 contadorObs.textContent = `${observacaoInput.value.length}/80`;
                 historicoModal.classList.add('hidden');
-                mostrarStatus(`Dados de "${item.nomeCliente}" carregados para edição!`, 'text-blue-500');
+
+                if (acao === 'editar') {
+                    idEmEdicao = item.id;
+                    propostaOriginalEdicao = { ...item };
+                    textoBannerEdicao.textContent = `Editando proposta de ${item.nomeCliente}`;
+                    bannerEdicao.classList.remove('hidden');
+                    mostrarStatus(`Modo edição ativo para "${item.nomeCliente}". Ao gerar, a proposta existente será atualizada.`, 'text-amber-600');
+                } else {
+                    sairModoEdicao();
+                    mostrarStatus(`Dados de "${item.nomeCliente}" duplicados para uma nova proposta!`, 'text-blue-500');
+                }
             } else if (acao === 'excluir') {
                 if (!confirm(`Deseja realmente excluir a proposta de "${item.nomeCliente}"?`)) return;
                 const novaLista = lista.filter(p => p.id !== id);

@@ -81,6 +81,22 @@ function doPost(e) {
     return respostaJson({ ok: true });
   }
 
+  if (acao === 'atualizar' && body.proposta && body.proposta.id) {
+    const p = body.proposta;
+    const valores = aba.getDataRange().getValues();
+    for (let i = 1; i < valores.length; i++) {
+      if (String(valores[i][0]) === String(p.id)) {
+        const linha = CABECALHO.map((col) => {
+          if (col === 'entregas') return JSON.stringify(p.entregas || []);
+          return p[col] !== undefined && p[col] !== null ? String(p[col]) : '';
+        });
+        aba.getRange(i + 1, 1, 1, CABECALHO.length).setValues([linha]);
+        return respostaJson({ ok: true });
+      }
+    }
+    return respostaJson({ ok: false, erro: 'Proposta não encontrada' });
+  }
+
   if (acao === 'status' && body.id && body.status) {
     const valores = aba.getDataRange().getValues();
     const colStatus = CABECALHO.indexOf('status') + 1;
