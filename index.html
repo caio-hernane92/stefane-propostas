@@ -164,7 +164,8 @@
                 <button id="fecharPreviewBtn" type="button" class="text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-2">&times;</button>
             </div>
             <div id="previewPagesContainer" class="flex-1 w-full bg-gray-200 overflow-y-auto p-3 space-y-3"></div>
-            <div class="p-3 border-t border-gray-200 flex gap-2 bg-white">
+            <div class="p-3 border-t border-gray-200 flex flex-wrap gap-2 bg-white">
+                <button id="previewRascunhoBtn" type="button" class="flex-1 bg-slate-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-slate-700 transition text-sm">Salvar Rascunho</button>
                 <button id="previewBaixarBtn" type="button" class="flex-1 bg-pink-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-pink-700 transition text-sm">Baixar PDF</button>
                 <button id="previewWhatsAppBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-green-700 transition text-sm">WhatsApp</button>
                 <button id="previewCompartilharBtn" type="button" class="flex-1 bg-blue-600 text-white font-bold py-2 px-3 rounded-lg hover:bg-blue-700 transition text-sm">Compartilhar</button>
@@ -186,10 +187,14 @@
                 </div>
             </div>
             <!-- Resumo do funil comercial por status -->
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-2.5 bg-white border-b border-gray-100 text-center">
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 p-2.5 bg-white border-b border-gray-100 text-center">
                 <div class="bg-gray-50 rounded-lg p-1.5">
                     <p id="resumoMes" class="text-sm font-bold text-gray-800">0</p>
                     <p class="text-[9px] text-gray-500">No mês</p>
+                </div>
+                <div class="bg-slate-100 rounded-lg p-1.5">
+                    <p id="resumoRascunho" class="text-sm font-bold text-slate-700">0</p>
+                    <p class="text-[9px] text-slate-600">Rascunho</p>
                 </div>
                 <div class="bg-blue-50 rounded-lg p-1.5">
                     <p id="resumoEnviadas" class="text-sm font-bold text-blue-700">0</p>
@@ -221,6 +226,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5" id="filtrosStatusContainer">
                     <button type="button" data-filtro-status="" class="filtro-status-btn px-2 py-0.5 text-[10px] font-bold rounded-full bg-pink-600 text-white transition">Todas</button>
+                    <button type="button" data-filtro-status="Rascunho" class="filtro-status-btn px-2 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-slate-200 transition">Rascunhos</button>
                     <button type="button" data-filtro-status="Enviada" class="filtro-status-btn px-2 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-blue-50 transition">Enviadas</button>
                     <button type="button" data-filtro-status="Em negociação" class="filtro-status-btn px-2 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-50 transition">Negociação</button>
                     <button type="button" data-filtro-status="Fechada" class="filtro-status-btn px-2 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-green-50 transition">Fechadas</button>
@@ -302,6 +308,7 @@
         const previewModal = document.getElementById('previewModal');
         const previewPagesContainer = document.getElementById('previewPagesContainer');
         const fecharPreviewBtn = document.getElementById('fecharPreviewBtn');
+        const previewRascunhoBtn = document.getElementById('previewRascunhoBtn');
         const previewBaixarBtn = document.getElementById('previewBaixarBtn');
         const previewWhatsAppBtn = document.getElementById('previewWhatsAppBtn');
         const previewCompartilharBtn = document.getElementById('previewCompartilharBtn');
@@ -1361,6 +1368,23 @@
         previewModal.addEventListener('click', (e) => {
             if (e.target === previewModal) previewModal.classList.add('hidden');
         });
+        previewRascunhoBtn.addEventListener('click', async () => {
+            if (!ultimaProposta) return;
+            previewRascunhoBtn.textContent = 'Salvando...';
+            previewRascunhoBtn.disabled = true;
+            try {
+                const rascunho = { ...ultimaProposta, status: 'Rascunho' };
+                await salvarPropostaNoHistorico(rascunho);
+                previewModal.classList.add('hidden');
+                mostrarStatus(`Proposta de "${rascunho.nomeCliente}" salva como Rascunho!`, 'text-slate-600');
+            } catch (err) {
+                console.error(err);
+                mostrarStatus('Erro ao salvar rascunho.', 'text-red-500');
+            } finally {
+                previewRascunhoBtn.textContent = 'Salvar Rascunho';
+                previewRascunhoBtn.disabled = false;
+            }
+        });
         previewBaixarBtn.addEventListener('click', async () => {
             if (!ultimoPdfBlob || !ultimaProposta) return;
             baixarBlob(ultimoPdfBlob, ultimaProposta.nomeArquivo);
@@ -1394,6 +1418,7 @@
         const buscaHistoricoInput = document.getElementById('buscaHistoricoInput');
         const statusSyncNuvem = document.getElementById('statusSyncNuvem');
         const resumoMes = document.getElementById('resumoMes');
+        const resumoRascunho = document.getElementById('resumoRascunho');
         const resumoEnviadas = document.getElementById('resumoEnviadas');
         const resumoNegociacao = document.getElementById('resumoNegociacao');
         const resumoFechadas = document.getElementById('resumoFechadas');
@@ -1406,6 +1431,7 @@
         let filtroMesAtivo = '';
 
         const CORES_STATUS = {
+            'Rascunho': 'bg-slate-200 text-slate-700',
             'Enviada': 'bg-blue-100 text-blue-700',
             'Em negociação': 'bg-yellow-100 text-yellow-800',
             'Fechada': 'bg-green-100 text-green-700',
@@ -1450,6 +1476,7 @@
             const agora = new Date();
             const mesAnoRef = filtroMesAtivo || `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
             const doMes = listaTotal.filter(i => normalizarData(i.dataEmissao).endsWith(mesAnoRef));
+            const rascunhos = lista.filter(i => i.status === 'Rascunho');
             const enviadas = lista.filter(i => (i.status || 'Enviada') === 'Enviada');
             const negociacao = lista.filter(i => i.status === 'Em negociação');
             const fechadas = lista.filter(i => i.status === 'Fechada');
@@ -1457,6 +1484,7 @@
             const taxa = lista.length > 0 ? Math.round((fechadas.length / lista.length) * 100) : 0;
 
             resumoMes.textContent = doMes.length;
+            resumoRascunho.textContent = rascunhos.length;
             resumoEnviadas.textContent = enviadas.length;
             resumoNegociacao.textContent = negociacao.length;
             resumoFechadas.textContent = fechadas.length;
@@ -1616,7 +1644,7 @@
                             <span class="font-bold text-pink-700 text-sm whitespace-nowrap">R$ ${item.investimento}</span>
                             <div class="mt-1">
                                 <select data-status-id="${item.id}" class="status-select text-[10px] font-bold px-1.5 py-0.5 rounded-full border-0 cursor-pointer ${corStatus}">
-                                    ${['Enviada', 'Em negociação', 'Fechada', 'Perdida'].map(st =>
+                                    ${['Rascunho', 'Enviada', 'Em negociação', 'Fechada', 'Perdida'].map(st =>
                                         `<option value="${st}" ${st === statusAtual ? 'selected' : ''}>${st}</option>`
                                     ).join('')}
                                 </select>
