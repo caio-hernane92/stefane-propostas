@@ -269,8 +269,14 @@
 
         const SHEET_ID = '1_uu8-FqpY9U3A0F3TriIaLeemKpD8qXiwjXQ9-AiOMI'; 
         const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&t=${new Date().getTime()}`;
-        // Cole aqui a URL do Google Apps Script (arquivo google-apps-script.gs) para sincronizar propostas na planilha
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzdPhvTDLCoBs-JyJnA4YQmO3scokMVWAg2ChqcuA0GjaLzboI4Xgtp0eas_KDjKP9T/exec';
+        // Supabase (banco dedicado: stefane-propostas)
+        const SUPABASE_URL = 'https://mhlelxiimmvkgdjmoioh.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_Ek3mMzIhUUc0wD30BqDPWA_XDkXA8mR';
+        const SUPABASE_HEADERS = {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json'
+        };
 
         const selectElement = document.getElementById('tipoSelect');
         const gerarBtn = document.getElementById('gerarBtn');
@@ -1455,28 +1461,65 @@
             resumoConversao.textContent = `${taxa}%`;
         }
 
+        function paraLinhaSupabase(p) {
+            return {
+                id: String(p.id),
+                nome_cliente: p.nomeCliente || '',
+                tempo_show: String(p.tempoShow || ''),
+                tipo: p.tipo || '',
+                entregas: Array.isArray(p.entregas) ? p.entregas : [],
+                investimento: String(p.investimento || ''),
+                data_evento: normalizarData(p.dataEvento),
+                horario_evento: p.horarioEvento || '',
+                local_evento: p.localEvento || '',
+                formato_evento: p.formatoEvento || '',
+                qtd_pessoas: p.qtdPessoas || '',
+                observacao: p.observacao || '',
+                data_emissao: normalizarData(p.dataEmissao),
+                data_validade: normalizarData(p.dataValidade),
+                status: p.status || 'Enviada',
+                nome_arquivo: p.nomeArquivo || '',
+                updated_at: new Date().toISOString()
+            };
+        }
+
+        function deLinhaSupabase(r) {
+            return {
+                id: String(r.id),
+                nomeCliente: r.nome_cliente || '',
+                tempoShow: r.tempo_show || '',
+                tipo: r.tipo || '',
+                entregas: Array.isArray(r.entregas) ? r.entregas : [],
+                investimento: r.investimento || '',
+                dataEvento: normalizarData(r.data_evento),
+                horarioEvento: r.horario_evento || '',
+                localEvento: r.local_evento || '',
+                formatoEvento: r.formato_evento || '',
+                qtdPessoas: r.qtd_pessoas || '',
+                observacao: r.observacao || '',
+                dataEmissao: normalizarData(r.data_emissao),
+                dataValidade: normalizarData(r.data_validade),
+                status: r.status || 'Enviada',
+                nomeArquivo: r.nome_arquivo || ''
+            };
+        }
+
         async function sincronizarHistoricoDaPlanilha() {
-            if (!APPS_SCRIPT_URL) {
-                statusSyncNuvem.textContent = 'Salvo localmente (configure APPS_SCRIPT_URL para nuvem)';
-                return;
-            }
-            statusSyncNuvem.textContent = 'Sincronizando com a planilha...';
+            statusSyncNuvem.textContent = 'Sincronizando com Supabase...';
             try {
-                const res = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`);
-                const data = await res.json();
-                if (data && data.ok && Array.isArray(data.propostas)) {
-                    const normalizadas = data.propostas.slice(0, 100).map(p => ({
-                        ...p,
-                        dataEmissao: normalizarData(p.dataEmissao),
-                        dataValidade: normalizarData(p.dataValidade),
-                        dataEvento: normalizarData(p.dataEvento),
-                    }));
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizadas));
-                    atualizarContadorHistorico();
-                    renderizarHistorico(buscaHistoricoInput.value);
-                    statusSyncNuvem.textContent = 'Sincronizado com Google Sheets';
-                }
-            } catch {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/propostas?select=*&order=created_at.desc&limit=100`, {
+                    headers: SUPABASE_HEADERS
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const rows = await res.json();
+                const normalizadas = rows.map(deLinhaSupabase);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizadas));
+                atualizarContadorHistorico();
+                popularFiltroMeses();
+                renderizarHistorico(buscaHistoricoInput.value);
+                statusSyncNuvem.textContent = 'Sincronizado com Supabase';
+            } catch (err) {
+                console.warn('Erro ao sincronizar Supabase:', err);
                 statusSyncNuvem.textContent = 'Offline — exibindo dados locais';
             }
         }
@@ -1495,15 +1538,22 @@
             atualizarContadorHistorico();
             popularFiltroMeses();
 
-            if (APPS_SCRIPT_URL) {
-                try {
-                    await fetch(APPS_SCRIPT_URL, {
-                        method: 'POST',
-                        body: JSON.stringify({ acao: ehAtualizacao ? 'atualizar' : 'salvar', proposta: registro })
+            try {
+                if (ehAtualizacao) {
+                    await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(registro.id)}`, {
+                        method: 'PATCH',
+                        headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                        body: JSON.stringify(paraLinhaSupabase(registro))
                     });
-                } catch (err) {
-                    console.warn('Falha ao salvar/atualizar na planilha:', err);
+                } else {
+                    await fetch(`${SUPABASE_URL}/rest/v1/propostas`, {
+                        method: 'POST',
+                        headers: { ...SUPABASE_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+                        body: JSON.stringify(paraLinhaSupabase(registro))
+                    });
                 }
+            } catch (err) {
+                console.warn('Falha ao salvar/atualizar no Supabase:', err);
             }
             if (ehAtualizacao && idEmEdicao === registro.id) {
                 sairModoEdicao();
@@ -1665,15 +1715,14 @@
             atualizarContadorHistorico();
             renderizarHistorico(buscaHistoricoInput.value);
 
-            if (APPS_SCRIPT_URL) {
-                try {
-                    await fetch(APPS_SCRIPT_URL, {
-                        method: 'POST',
-                        body: JSON.stringify({ acao: 'status', id, status: novoStatus })
-                    });
-                } catch (err) {
-                    console.warn('Falha ao atualizar status na planilha:', err);
-                }
+            try {
+                await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                    body: JSON.stringify({ status: novoStatus, updated_at: new Date().toISOString() })
+                });
+            } catch (err) {
+                console.warn('Falha ao atualizar status no Supabase:', err);
             }
         });
 
@@ -1742,15 +1791,13 @@
                 atualizarContadorHistorico();
                 renderizarHistorico(buscaHistoricoInput.value);
 
-                if (APPS_SCRIPT_URL) {
-                    try {
-                        await fetch(APPS_SCRIPT_URL, {
-                            method: 'POST',
-                            body: JSON.stringify({ acao: 'excluir', id })
-                        });
-                    } catch (err) {
-                        console.warn('Falha ao excluir na planilha:', err);
-                    }
+                try {
+                    await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                        headers: SUPABASE_HEADERS
+                    });
+                } catch (err) {
+                    console.warn('Falha ao excluir no Supabase:', err);
                 }
             }
         });
