@@ -348,7 +348,10 @@
 
         function ehFormatoSimplificado(tipo) {
             const norm = String(tipo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            return norm.includes('voz e violao') || norm.includes('voz & violao') || norm.includes('bares e restaurantes');
+            return (
+                (norm.includes('voz') && norm.includes('violao')) ||
+                (norm.includes('bar') && norm.includes('restaurante'))
+            );
         }
 
         function atualizarVisibilidadeCampos() {
