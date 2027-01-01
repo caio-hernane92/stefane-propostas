@@ -16,6 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="Propostas">
     
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
         if (window.pdfjsLib) {
@@ -247,6 +248,17 @@
                     <span id="dashResumoLegenda" class="text-[10px] text-gray-400"></span>
                 </div>
                 <div id="dashBarraStatus" class="w-full h-3 bg-gray-100 rounded-full overflow-hidden flex"></div>
+            </div>
+            <!-- Gráficos (Chart.js) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-bold text-gray-600 mb-2">Propostas por Mês</p>
+                    <div class="relative h-44"><canvas id="chartPorMes"></canvas></div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-bold text-gray-600 mb-2">Valor por Situação (R$)</p>
+                    <div class="relative h-44"><canvas id="chartPorStatus"></canvas></div>
+                </div>
             </div>
         </div>
 
@@ -2145,6 +2157,76 @@
 
             dashBarraStatus.innerHTML = segmentos;
             dashResumoLegenda.textContent = `${qtdFechadas} fechada(s) de ${total}`;
+
+            // Renderiza gráficos Chart.js
+            if (window.Chart) {
+                const contagemMes = {};
+                lerHistorico().forEach(p => {
+                    const dt = normalizarData(p.dataEmissao);
+                    if (/^\d{2}\/\d{2}\/\d{4}$/.test(dt)) {
+                        const chave = dt.slice(3); // MM/AAAA
+                        contagemMes[chave] = (contagemMes[chave] || 0) + 1;
+                    }
+                });
+                const mesesOrd = Object.keys(contagemMes).sort((a, b) => {
+                    const [ma, ya] = a.split('/').map(Number);
+                    const [mb, yb] = b.split('/').map(Number);
+                    return (ya * 100 + ma) - (yb * 100 + mb);
+                });
+
+                const ctxMes = document.getElementById('chartPorMes');
+                if (window._chartMes) window._chartMes.destroy();
+                if (ctxMes) {
+                    window._chartMes = new Chart(ctxMes, {
+                        type: 'bar',
+                        data: {
+                            labels: mesesOrd.length ? mesesOrd : ['Sem dados'],
+                            datasets: [{
+                                label: 'Propostas',
+                                data: mesesOrd.length ? mesesOrd.map(m => contagemMes[m]) : [0],
+                                backgroundColor: '#db2777',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                        }
+                    });
+                }
+
+                let somaRascunho = 0, somaPerdida = 0;
+                filtradas.forEach(p => {
+                    const val = parseValorBR(p.investimento);
+                    const st = p.status || 'Enviada';
+                    if (st === 'Rascunho') somaRascunho += val;
+                    else if (st === 'Perdida') somaPerdida += val;
+                });
+
+                const ctxSt = document.getElementById('chartPorStatus');
+                if (window._chartStatus) window._chartStatus.destroy();
+                if (ctxSt) {
+                    window._chartStatus = new Chart(ctxSt, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Fechado', 'Em Aberto', 'Rascunho', 'Perdida'],
+                            datasets: [{
+                                data: [somaFechado, somaAberto, somaRascunho, somaPerdida],
+                                backgroundColor: ['#22c55e', '#f59e0b', '#94a3b8', '#ef4444']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } }
+                            }
+                        }
+                    });
+                }
+            }
         }
 
         function renderizarKanban() {
@@ -2168,12 +2250,17 @@
                 const ehPadrao = ['rascunho', 'enviada', 'negociacao', 'fechada', 'perdida'].includes(col.id);
                 return `
                 <div class="kanban-col w-72 shrink-0 rounded-xl border border-gray-200 border-t-4 ${corCls} flex flex-col max-h-[75vh]" data-status="${col.nome}">
-                    <div class="p-3 border-b border-gray-200 flex items-center justify-between gap-2 bg-white bg-opacity-70 rounded-t-lg">
-                        <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-3 border-b border-gray-200 flex items-center justify-between gap-1 bg-white bg-opacity-70 rounded-t-lg">
+                        <div class="flex items-center gap-1.5 min-w-0">
                             <h3 class="font-bold text-gray-800 text-sm truncate">${col.nome}</h3>
-                            <span class="bg-white border border-gray-200 text-gray-600 text-[11px] font-bold px-2 py-0.5 rounded-full">${cards.length}</span>
+                            <span class="bg-white border border-gray-200 text-gray-600 text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">${cards.length}</span>
                         </div>
-                        ${ehPadrao ? '' : `<button type="button" data-del-lista="${col.id}" title="Excluir lista" class="text-gray-400 hover:text-red-600 text-lg leading-none font-bold px-1">&times;</button>`}
+                        <div class="flex items-center gap-0.5 shrink-0">
+                            <button type="button" data-move-lista="${col.id}" data-dir="-1" title="Mover para esquerda" class="text-gray-400 hover:text-gray-700 text-xs px-1 font-bold">&#8592;</button>
+                            <button type="button" data-move-lista="${col.id}" data-dir="1" title="Mover para direita" class="text-gray-400 hover:text-gray-700 text-xs px-1 font-bold">&#8594;</button>
+                            <button type="button" data-rename-lista="${col.id}" title="Renomear lista" class="text-gray-400 hover:text-pink-600 text-xs px-1 font-bold">&#9998;</button>
+                            ${ehPadrao ? '' : `<button type="button" data-del-lista="${col.id}" title="Excluir lista" class="text-gray-400 hover:text-red-600 text-base leading-none font-bold px-1">&times;</button>`}
+                        </div>
                     </div>
                     <div class="kanban-dropzone p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-[120px]" data-status="${col.nome}">
                         ${cards.length === 0 ? '<p class="text-[11px] text-gray-400 text-center py-6">Arraste uma proposta aqui</p>' : cards.map(item => `
@@ -2275,6 +2362,63 @@
         });
 
         kanbanBoard.addEventListener('click', async (e) => {
+            const moveListaBtn = e.target.closest('button[data-move-lista]');
+            if (moveListaBtn) {
+                const idLista = moveListaBtn.dataset.moveLista;
+                const dir = parseInt(moveListaBtn.dataset.dir, 10);
+                const listas = lerListasStatus();
+                const idx = listas.findIndex(l => l.id === idLista);
+                const novoIdx = idx + dir;
+                if (idx === -1 || novoIdx < 0 || novoIdx >= listas.length) return;
+                const [removida] = listas.splice(idx, 1);
+                listas.splice(novoIdx, 0, removida);
+                listas.forEach((l, i) => { l.ordem = i + 1; });
+                localStorage.setItem(LISTAS_STORAGE_KEY, JSON.stringify(listas));
+                renderizarKanban();
+                listas.forEach(l => {
+                    fetch(`${SUPABASE_URL}/rest/v1/status_listas?id=eq.${encodeURIComponent(l.id)}`, {
+                        method: 'PATCH',
+                        headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                        body: JSON.stringify({ ordem: l.ordem })
+                    }).catch(() => {});
+                });
+                return;
+            }
+
+            const renameListaBtn = e.target.closest('button[data-rename-lista]');
+            if (renameListaBtn) {
+                const idLista = renameListaBtn.dataset.renameLista;
+                const listas = lerListasStatus();
+                const col = listas.find(l => l.id === idLista);
+                if (!col) return;
+                const nomeAntigo = col.nome;
+                const novoNome = (prompt('Novo nome da lista:', nomeAntigo) || '').trim();
+                if (!novoNome || novoNome === nomeAntigo) return;
+                if (listas.some(l => l.id !== idLista && l.nome.toLowerCase() === novoNome.toLowerCase())) {
+                    alert('Já existe uma lista com esse nome.');
+                    return;
+                }
+                col.nome = novoNome;
+                localStorage.setItem(LISTAS_STORAGE_KEY, JSON.stringify(listas));
+                // Atualiza propostas locais que usavam o nome antigo
+                const propostas = lerHistorico().map(p => p.status === nomeAntigo ? { ...p, status: novoNome } : p);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(propostas));
+                renderizarKanban();
+                try {
+                    await fetch(`${SUPABASE_URL}/rest/v1/status_listas?id=eq.${encodeURIComponent(idLista)}`, {
+                        method: 'PATCH',
+                        headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                        body: JSON.stringify({ nome: novoNome })
+                    });
+                    await fetch(`${SUPABASE_URL}/rest/v1/propostas?status=eq.${encodeURIComponent(nomeAntigo)}`, {
+                        method: 'PATCH',
+                        headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                        body: JSON.stringify({ status: novoNome })
+                    });
+                } catch {}
+                return;
+            }
+
             const delListaBtn = e.target.closest('button[data-del-lista]');
             if (delListaBtn) {
                 const idLista = delListaBtn.dataset.delLista;
