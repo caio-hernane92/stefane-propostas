@@ -57,6 +57,10 @@
                     </span>
                     <span id="contadorSidebar" class="bg-pink-100 text-pink-700 text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
                 </button>
+                <button type="button" data-nav="contrato" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-pink-50 hover:text-pink-700 transition">
+                    <span>&#128196;</span>
+                    <span>Gerar Contrato</span>
+                </button>
             </nav>
         </div>
         <div class="p-4 border-t border-gray-100 space-y-2">
@@ -270,6 +274,106 @@
         </div>
 
         <div id="kanbanBoard" class="flex gap-4 overflow-x-auto pb-6 items-start min-h-[65vh]"></div>
+    </section>
+
+    <!-- VIEW 3: Gerar Contrato -->
+    <section id="viewContrato" class="hidden w-full max-w-2xl mx-auto">
+        <div class="bg-white rounded-xl shadow-lg p-6 lg:p-8 border border-gray-200">
+            <h1 class="text-2xl font-bold text-pink-600 mb-1">Gerar Contrato</h1>
+            <p class="text-xs text-gray-500 mb-5">Baseado no modelo oficial com as 27 cláusulas + Anexo I (Rider Técnico).</p>
+
+            <!-- Flag: vincular proposta ou contrato novo -->
+            <div class="mb-5 p-3 bg-pink-50 border border-pink-200 rounded-lg space-y-2">
+                <p class="text-xs font-bold text-pink-700">Origem dos dados</p>
+                <div class="flex flex-wrap gap-4 text-sm">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="contratoModo" value="proposta" class="text-pink-600 focus:ring-pink-500" checked>
+                        <span class="font-semibold text-gray-700">Buscar proposta existente</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="contratoModo" value="novo" class="text-pink-600 focus:ring-pink-500">
+                        <span class="font-semibold text-gray-700">Contrato novo (sem proposta)</span>
+                    </label>
+                </div>
+                <div id="grupoSelectPropostaContrato" class="pt-1">
+                    <select id="contratoPropostaSelect" class="w-full px-3 py-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+                        <option value="">Selecione uma proposta...</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Título do Evento (opcional)</label>
+                    <input type="text" id="ctTitulo" placeholder="Ex: CASAMENTO LAISA & MANOEL" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Nome do Contratante *</label>
+                        <input type="text" id="ctNome" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">CPF / CNPJ do Contratante *</label>
+                        <input type="text" id="ctCpf" placeholder="000.000.000-00" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Endereço Completo do Contratante *</label>
+                    <input type="text" id="ctEndereco" placeholder="Rua, Quadra, Lote, Bairro, CEP, Cidade - UF" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Local Completo do Evento *</label>
+                    <input type="text" id="ctLocalEvento" placeholder="Nome do espaço, endereço, CEP, Cidade - UF" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Data do Evento *</label>
+                        <input type="date" id="ctDataEvento" class="w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Início *</label>
+                        <input type="text" id="ctInicio" maxlength="5" placeholder="19:45" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Término *</label>
+                        <input type="text" id="ctFim" maxlength="5" placeholder="21:45" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Duração (horas) *</label>
+                        <input type="text" id="ctDuracao" placeholder="2" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Valor Total (R$) *</label>
+                        <input type="text" id="ctValor" placeholder="2.600,00" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Data Assinatura</label>
+                        <input type="date" id="ctDataAssinatura" class="w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Data 1ª Parcela / Sinal (50%) *</label>
+                        <input type="date" id="ctDataSinal" class="w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Data 2ª Parcela / Quitação (50%) *</label>
+                        <input type="date" id="ctDataQuitacao" class="w-full box-border px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Chave PIX / Dados Bancários</label>
+                    <input type="text" id="ctPix" value="Chave PIX (Celular): 62981817177 - Banco C6 - Stefane Albuquerque Do Prado Esperandir" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                </div>
+
+                <button id="gerarContratoPdfBtn" type="button" class="mt-4 w-full bg-pink-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-pink-700 transition text-sm">
+                    Gerar Contrato em PDF
+                </button>
+                <p id="statusContratoMsg" class="text-center text-xs font-semibold hidden"></p>
+            </div>
+        </div>
     </section>
 
     </main>
@@ -1985,6 +2089,7 @@
         const mobileTituloView = document.getElementById('mobileTituloView');
         const viewGerar = document.getElementById('viewGerar');
         const viewKanban = document.getElementById('viewKanban');
+        const viewContrato = document.getElementById('viewContrato');
         const kanbanBoard = document.getElementById('kanbanBoard');
         const buscaKanbanInput = document.getElementById('buscaKanbanInput');
         const filtroMesKanban = document.getElementById('filtroMesKanban');
@@ -2029,9 +2134,11 @@
 
         function navegarPara(view) {
             const ehKanban = view === 'kanban';
-            viewGerar.classList.toggle('hidden', ehKanban);
+            const ehContrato = view === 'contrato';
+            viewGerar.classList.toggle('hidden', ehKanban || ehContrato);
             viewKanban.classList.toggle('hidden', !ehKanban);
-            mobileTituloView.textContent = ehKanban ? 'Gerenciar Propostas' : 'Gerar Proposta';
+            viewContrato.classList.toggle('hidden', !ehContrato);
+            mobileTituloView.textContent = ehKanban ? 'Gerenciar Propostas' : (ehContrato ? 'Gerar Contrato' : 'Gerar Proposta');
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 const ativo = btn.dataset.nav === view;
                 btn.className = ativo
@@ -2047,6 +2154,10 @@
                     popularMesesKanban();
                     renderizarKanban();
                 });
+            }
+            if (ehContrato) {
+                popularSelectPropostasContrato();
+                sincronizarHistoricoDaPlanilha().then(() => popularSelectPropostasContrato());
             }
         }
 
@@ -2511,6 +2622,204 @@
                         headers: SUPABASE_HEADERS
                     });
                 } catch {}
+            }
+        });
+
+        // === GERADOR DE CONTRATO (PDF A4 MULTIPÁGINA) ===
+        const contratoPropostaSelect = document.getElementById('contratoPropostaSelect');
+        const grupoSelectPropostaContrato = document.getElementById('grupoSelectPropostaContrato');
+        const gerarContratoPdfBtn = document.getElementById('gerarContratoPdfBtn');
+        const statusContratoMsg = document.getElementById('statusContratoMsg');
+
+        document.querySelectorAll('input[name="contratoModo"]').forEach(r => {
+            r.addEventListener('change', () => {
+                const usarProposta = document.querySelector('input[name="contratoModo"]:checked').value === 'proposta';
+                grupoSelectPropostaContrato.classList.toggle('hidden', !usarProposta);
+                if (!usarProposta) {
+                    contratoPropostaSelect.value = '';
+                }
+            });
+        });
+
+        function popularSelectPropostasContrato() {
+            const lista = lerHistorico();
+            const atual = contratoPropostaSelect.value;
+            contratoPropostaSelect.innerHTML = '<option value="">Selecione uma proposta...</option>' +
+                lista.map(p => `<option value="${p.id}" ${p.id === atual ? 'selected' : ''}>${p.nomeCliente} — R$ ${p.investimento} (${normalizarData(p.dataEvento) || 's/ data'})</option>`).join('');
+        }
+
+        function brParaIso(dStr) {
+            const n = normalizarData(dStr);
+            if (/^\d{2}\/\d{2}\/\d{4}$/.test(n)) {
+                const [d, m, y] = n.split('/');
+                return `${y}-${m}-${d}`;
+            }
+            return '';
+        }
+
+        function isoParaBr(iso) {
+            if (!iso || !iso.includes('-')) return '';
+            const [y, m, d] = iso.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        contratoPropostaSelect.addEventListener('change', () => {
+            const item = lerHistorico().find(p => String(p.id) === String(contratoPropostaSelect.value));
+            if (!item) return;
+            document.getElementById('ctNome').value = item.nomeCliente || '';
+            document.getElementById('ctLocalEvento').value = item.localEvento || '';
+            document.getElementById('ctDataEvento').value = brParaIso(item.dataEvento);
+            document.getElementById('ctInicio').value = item.horarioEvento || '';
+            document.getElementById('ctDuracao').value = item.tempoShow || '';
+            document.getElementById('ctValor').value = item.investimento || '';
+            document.getElementById('ctTitulo').value = item.formatoEvento ? `${item.formatoEvento.toUpperCase()} - ${item.nomeCliente}` : '';
+            const hojeIso = new Date().toISOString().slice(0, 10);
+            document.getElementById('ctDataAssinatura').value = hojeIso;
+            document.getElementById('ctDataSinal').value = hojeIso;
+        });
+
+        function subtrairHoras(hhmm, horas) {
+            const m = String(hhmm || '').match(/^(\d{2}):(\d{2})$/);
+            if (!m) return hhmm || '';
+            let total = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) - horas * 60;
+            total = ((total % 1440) + 1440) % 1440;
+            return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+        }
+
+        gerarContratoPdfBtn.addEventListener('click', async () => {
+            const titulo = (document.getElementById('ctTitulo').value.trim() || 'CONTRATO DE PRESTAÇÃO DE SERVIÇOS').toUpperCase();
+            const nome = document.getElementById('ctNome').value.trim();
+            const cpf = document.getElementById('ctCpf').value.trim();
+            const endereco = document.getElementById('ctEndereco').value.trim();
+            const localEvento = document.getElementById('ctLocalEvento').value.trim();
+            const dataEvento = isoParaBr(document.getElementById('ctDataEvento').value);
+            const inicio = document.getElementById('ctInicio').value.trim();
+            const fim = document.getElementById('ctFim').value.trim();
+            const duracao = document.getElementById('ctDuracao').value.trim() || '2';
+            const valorStr = document.getElementById('ctValor').value.trim();
+            const dataSinal = isoParaBr(document.getElementById('ctDataSinal').value);
+            const dataQuitacao = isoParaBr(document.getElementById('ctDataQuitacao').value);
+            const dataAssinatura = isoParaBr(document.getElementById('ctDataAssinatura').value) || isoParaBr(new Date().toISOString().slice(0, 10));
+            const pix = document.getElementById('ctPix').value.trim();
+
+            if (!nome || !cpf || !endereco || !localEvento || !dataEvento || !inicio || !fim || !valorStr || !dataSinal || !dataQuitacao) {
+                statusContratoMsg.textContent = 'Preencha todos os campos obrigatórios (*).';
+                statusContratoMsg.className = 'text-center text-xs font-semibold text-red-500 block';
+                return;
+            }
+
+            const valorNum = parseValorBR(valorStr);
+            const metadeFmt = (valorNum / 2).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const valorFmt = valorNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const montagem = subtrairHoras(inicio, 5);
+            const extensoValor = numeroParaExtensoReais(valorFmt);
+            const extensoDur = numeroParaExtensoPequeno(duracao);
+
+            try {
+                const pdfDoc = await PDFDocument.create();
+                const fontN = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                const fontB = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                const pageW = 595.28, pageH = 841.89, margin = 48, usableW = pageW - margin * 2;
+                let page = pdfDoc.addPage([pageW, pageH]);
+                let y = pageH - margin;
+
+                const novaPagina = () => { page = pdfDoc.addPage([pageW, pageH]); y = pageH - margin; };
+                const escrever = (texto, bold = false, size = 10, gap = 6) => {
+                    const font = bold ? fontB : fontN;
+                    const palavras = String(texto).split(' ');
+                    let linha = '';
+                    const linhas = [];
+                    palavras.forEach(p => {
+                        const teste = linha ? `${linha} ${p}` : p;
+                        if (font.widthOfTextAtSize(teste, size) > usableW) {
+                            if (linha) linhas.push(linha);
+                            linha = p;
+                        } else {
+                            linha = teste;
+                        }
+                    });
+                    if (linha) linhas.push(linha);
+                    linhas.forEach(l => {
+                        if (y < margin + 20) novaPagina();
+                        page.drawText(l, { x: margin, y, size, font, color: rgb(0.12, 0.12, 0.14) });
+                        y -= (size * 1.4);
+                    });
+                    y -= gap;
+                };
+
+                escrever(titulo, true, 13, 4);
+                escrever('CONTRATO DE PRESTAÇÃO DE SERVIÇOS', true, 11, 10);
+                escrever('CONTRATANTE', true, 10, 2);
+                escrever(`${nome}, inscrito(a) no CPF/CNPJ sob o nº ${cpf}, residente e domiciliado(a) em ${endereco}.`);
+                escrever('CONTRATADA', true, 10, 2);
+                escrever('STEFANE ALBUQUERQUE DO PRADO ESPERANDIR, inscrita no CNPJ sob o nº 53.488.055/0001-59, localizada na Rua 242, nº 53, CEP 74655-370, Setor Vila Monticelli, na cidade de Goiânia, estado de Goiás.');
+                escrever('As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Prestação de Serviços Musicais, que se regerá pelas cláusulas seguintes:');
+
+                escrever('I - DO OBJETO DO CONTRATO', true, 10.5, 2);
+                escrever(`Cláusula 1ª. O presente contrato tem como objeto a prestação de serviços musicais, que inclui a apresentação artística da CONTRATADA ao CONTRATANTE, no endereço ${localEvento}, no dia ${dataEvento}.`);
+
+                escrever('II - DA DURAÇÃO DO SHOW', true, 10.5, 2);
+                escrever(`Cláusula 2ª. A apresentação musical terá a duração de ${duracao} (${extensoDur}) horas de show, das ${inicio} às ${fim}, de forma ininterrupta, sem previsão de intervalo.`);
+                escrever('Cláusula 3ª. Caso a CONTRATADA ultrapasse o tempo estabelecido na cláusula anterior, será de sua inteira responsabilidade, não existindo nenhum acréscimo ao pagamento. Parágrafo único. Se o CONTRATANTE solicitar que a apresentação continue após o prazo, deverão as partes estabelecer mutuamente o valor a ser acrescido.');
+
+                escrever('III - DOS EQUIPAMENTOS', true, 10.5, 2);
+                escrever('Cláusula 4ª. A CONTRATADA disponibilizará exclusivamente os instrumentos musicais e acessórios pessoais de palco (incluindo notebook e interface de áudio do sistema de VS) necessários à apresentação.');
+                escrever('Cláusula 5ª. Todo o sistema de sonorização, PA, console/mesa de mixagem, monitores/retornos, microfones, Direct Boxes, intercom, praticáveis e cabeamento serão de exclusiva responsabilidade do CONTRATANTE, em conformidade com o Rider Técnico (Anexo I).');
+                escrever('Cláusula 6ª. O CONTRATANTE é integralmente responsável por disponibilizar um técnico de som qualificado antes (passagem de som) e durante todo o show. Parágrafo único. Caso os equipamentos ou o técnico não sejam disponibilizados, a apresentação poderá ser cancelada permanecendo devido o valor contratado.');
+                escrever('Cláusula 7ª. Os instrumentos musicais e equipamentos de propriedade da CONTRATADA são de uso exclusivo do show.');
+
+                escrever('IV - DAS CONDIÇÕES', true, 10.5, 2);
+                escrever('Cláusula 8ª. O CONTRATANTE compromete-se a oferecer segurança, espaço, sonorização e estrutura adequada conforme o Anexo I.');
+                escrever('Cláusula 9ª. Este contrato não é passível de transferência, salvo motivo de doença de uma das partes.');
+                escrever('Cláusula 10ª e 11ª. O CONTRATANTE fornecerá alimentação adequada e bebidas não alcoólicas (água, suco e refrigerante) para os 5 integrantes da equipe da CONTRATADA.');
+                escrever('Cláusula 12ª e 13ª. O CONTRATANTE disponibilizará camarim seguro e área coberta, seca e com piso nivelado para a instalação dos equipamentos.');
+                escrever(`Cláusula 15ª. O acesso ao local deverá ser liberado com no mínimo 5 horas de antecedência (${montagem}), para montagem e passagem de som, além de vagas de estacionamento.`);
+                escrever('Cláusula 16ª. Músicas fora do repertório habitual devem ser solicitadas com antecedência mínima de 60 dias.');
+                escrever('Cláusula 17ª. É proibido o manuseio de equipamentos da CONTRATADA por terceiros, responsabilizando-se o CONTRATANTE por quaisquer danos.');
+                escrever('Cláusula 18ª. Taxas do ECAD, alvarás e cumprimento da Lei do Silêncio são de responsabilidade exclusiva do CONTRATANTE.');
+                escrever('Cláusula 19ª. Em caso de imprevisto com integrante da banda/staff, fica facultada a substituição por profissional de igual nível técnico.');
+                escrever('Cláusula 20ª. O CONTRATANTE autoriza registros fotográficos e audiovisuais da apresentação para divulgação artística e redes sociais.');
+
+                escrever('V - DO PAGAMENTO', true, 10.5, 2);
+                escrever(`Cláusula 21ª. O CONTRATANTE realizará o pagamento no valor total de R$ ${valorFmt} ${extensoValor}, dividido da seguinte maneira:`);
+                escrever(`• 1ª parcela (Sinal 50%): R$ ${metadeFmt} — vencimento em ${dataSinal}`, true, 9.5, 2);
+                escrever(`• 2ª parcela (Quitação 50%): R$ ${metadeFmt} — vencimento em ${dataQuitacao}`, true, 9.5, 6);
+                escrever(`Cláusula 22ª. O pagamento integral deverá ser quitado até o dia ${dataQuitacao}.`);
+                escrever(`Cláusula 23ª. Pagamento via transferência bancária ou PIX (${pix}). Parágrafo único. A reserva da data somente é efetivada mediante pagamento do sinal em ${dataSinal}.`);
+
+                escrever('VI - DA RESCISÃO | VII - DA MULTA | VIII - DO FORO', true, 10.5, 2);
+                escrever('Cláusula 24ª e 25ª. O contrato será rescindido em caso de descumprimento. Em caso fortuito ou força maior, as partes pactuarão nova data ou devolução dos valores pagos.');
+                escrever('Cláusula 26ª. A parte que der causa à rescisão injustificada pagará multa de 50% sobre o valor restante, salvo doença comprovada.');
+                escrever('Cláusula 27ª. Fica eleito o foro da comarca de Goiânia - Goiás.');
+                escrever(`Goiânia, ${dataAssinatura}.`, false, 10, 26);
+
+                if (y < margin + 180) novaPagina();
+                escrever('__________________________________________', false, 10, 2);
+                escrever(`${nome.toUpperCase()} — Contratante (CPF/CNPJ: ${cpf})`, true, 9.5, 22);
+                escrever('__________________________________________', false, 10, 2);
+                escrever('STEFANE ALBUQUERQUE DO PRADO ESPERANDIR — Contratada (CNPJ: 53.488.055/0001-59)', true, 9.5, 22);
+                escrever('__________________________________________', false, 10, 2);
+                escrever('CAIO HERNANE COSTA LIMA — Produtor / Testemunha (CPF: 037.650.931-73)', true, 9.5, 16);
+
+                novaPagina();
+                escrever('ANEXO I – RIDER TÉCNICO E MAPA DE PALCO', true, 12, 8);
+                escrever('1. Formação da Banda: 1x Vocal principal, 1x Guitarrista/Violonista, 1x Tecladista, 1x Baterista (+ 1 staff/apoio técnico).');
+                escrever('2. Sistema de PA, House Mix, SIDE: PA via múltipla (Line Array), console digital mínimo 24 canais e 2x SIDE no palco.');
+                escrever('3. Sistema de Monitor (Retornos): mínimo 6 vias independentes (Vocal Principal: 2 wedges + IEM sem fio + mic Shure; Guitarra/Violão: IEM com fio + cubo; Teclado: IEM com fio + mic off; Bateria: drumfill + IEM com fio + kit mics).');
+                escrever('4. VS e Metrônomo: 5x Direct Boxes ativos, canais VS L / VS R / Click, mesa/case próxima ao teclado e ponto 220V estabilizado.');
+                escrever('5. Intercom: sistema bidirecional para 3 pessoas (Produtor, Filmmaker, Staff).');
+                escrever('6. Energia e Palco: réguas de mesma fase elétrica, espaço físico adequado e 2 praticáveis iguais (bateria e teclado).');
+
+                const pdfBytes = await pdfDoc.save();
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const nomeSan = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9\s]/g, '').trim().replace(/\s+/g, '_');
+                baixarBlob(blob, `Contrato_Stefane_${nomeSan}_${dataAssinatura.replace(/\//g, '-')}.pdf`);
+                statusContratoMsg.textContent = 'Contrato em PDF gerado com sucesso!';
+                statusContratoMsg.className = 'text-center text-xs font-semibold text-green-600 block';
+            } catch (err) {
+                console.error(err);
+                statusContratoMsg.textContent = 'Erro ao gerar o contrato em PDF.';
+                statusContratoMsg.className = 'text-center text-xs font-semibold text-red-500 block';
             }
         });
 
