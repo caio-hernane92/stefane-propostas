@@ -542,7 +542,7 @@
                 <input type="text" id="pgDescInput" placeholder="Ex: Sinal 50% / Quitação" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
             </div>
 
-            <canvas id="pagamentoCanvas" width="720" height="1140" class="w-full max-w-[300px] rounded-xl shadow-md border border-pink-100 mb-4"></canvas>
+            <canvas id="pagamentoCanvas" width="720" height="1360" class="w-full max-w-[300px] rounded-xl shadow-md border border-pink-100 mb-4"></canvas>
 
             <div class="w-full flex flex-wrap gap-2">
                 <button id="pgCopiarPixBtn" type="button" class="flex-1 bg-gray-100 text-gray-700 font-bold py-2.5 px-3 rounded-lg hover:bg-gray-200 transition text-xs">Copiar PIX</button>
@@ -3493,6 +3493,12 @@
             if (!viewPagamento.classList.contains('hidden')) desenharCardPagamento();
         };
 
+        const qrCodePagamentoImg = new Image();
+        qrCodePagamentoImg.src = 'qrcode_pix.jpg';
+        qrCodePagamentoImg.onload = () => {
+            if (!viewPagamento.classList.contains('hidden')) desenharCardPagamento();
+        };
+
         function desenharCardPagamento() {
             const ctx = pagamentoCanvas.getContext('2d');
             const w = pagamentoCanvas.width, h = pagamentoCanvas.height;
@@ -3569,11 +3575,30 @@
             y += 10;
             desenharCampo('CNPJ', '53.488.055/0001-59');
 
+            // QR Code PIX na parte inferior do card
+            const qrSize = 230;
+            const qrX = (w - qrSize) / 2;
+            const qrY = y - 16;
+            ctx.fillStyle = '#fdf2f8';
+            ctx.beginPath();
+            ctx.roundRect(qrX - 16, qrY - 16, qrSize + 32, qrSize + 58, 22);
+            ctx.fill();
+            if (qrCodePagamentoImg.complete && qrCodePagamentoImg.naturalWidth > 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(qrX, qrY, qrSize, qrSize, 14);
+                ctx.clip();
+                ctx.drawImage(qrCodePagamentoImg, qrX, qrY, qrSize, qrSize);
+                ctx.restore();
+            }
+            ctx.fillStyle = '#db2777';
+            ctx.font = 'bold 16px Helvetica, Arial, sans-serif';
+            ctx.fillText('Aponte a câmera para pagar via PIX', w / 2, qrY + qrSize + 28);
+
             // Rodapé
             ctx.fillStyle = '#9ca3af';
-            ctx.font = 'italic 20px Helvetica, Arial, sans-serif';
-            ctx.fillText('Envie o comprovante após realizar', w / 2, h - 135);
-            ctx.fillText('a transferência.', w / 2, h - 108);
+            ctx.font = 'italic 19px Helvetica, Arial, sans-serif';
+            ctx.fillText('Envie o comprovante após realizar a transferência.', w / 2, h - 102);
         }
 
         pgValorInput.addEventListener('input', (e) => {

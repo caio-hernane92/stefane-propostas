@@ -10,6 +10,7 @@ export default async function middleware(request) {
   // Sem isso, a logo ficaria com imagem quebrada na tela de login.
   if (
     url.pathname.includes('/logo.png') || 
+    url.pathname.includes('/qrcode_pix.jpg') || 
     url.pathname.includes('/favicon.png') || 
     url.pathname.includes('/icon-192.png') || 
     url.pathname.includes('/icon-512.png') || 
