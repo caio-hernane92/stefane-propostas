@@ -213,6 +213,13 @@
                 <select id="filtroMesKanban" class="px-2 py-1.5 border rounded-lg text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-pink-500">
                     <option value="">Todos os meses</option>
                 </select>
+                <select id="ordenarKanbanSelect" title="Ordenar cards" class="px-2 py-1.5 border rounded-lg text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    <option value="recentes">Mais recentes</option>
+                    <option value="data_evento">Data do evento</option>
+                    <option value="maior_valor">Maior valor</option>
+                    <option value="menor_valor">Menor valor</option>
+                    <option value="nome">Nome (A-Z)</option>
+                </select>
                 <button id="recarregarKanbanBtn" type="button" title="Sincronizar" class="px-2.5 py-1.5 bg-pink-50 text-pink-700 rounded-lg font-bold text-sm hover:bg-pink-100 transition">&#8635;</button>
                 <button id="exportarCsvKanbanBtn" type="button" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-xs hover:bg-emerald-100 transition">Exportar CSV</button>
                 <button id="novaListaBtn" type="button" class="px-3 py-1.5 bg-pink-600 text-white rounded-lg font-bold text-xs hover:bg-pink-700 transition">+ Nova lista</button>
@@ -1981,6 +1988,7 @@
         const kanbanBoard = document.getElementById('kanbanBoard');
         const buscaKanbanInput = document.getElementById('buscaKanbanInput');
         const filtroMesKanban = document.getElementById('filtroMesKanban');
+        const ordenarKanbanSelect = document.getElementById('ordenarKanbanSelect');
         const recarregarKanbanBtn = document.getElementById('recarregarKanbanBtn');
         const exportarCsvKanbanBtn = document.getElementById('exportarCsvKanbanBtn');
         const novaListaBtn = document.getElementById('novaListaBtn');
@@ -2244,8 +2252,25 @@
 
             atualizarDashboardKanban(filtradas, listas);
 
+            const ordem = ordenarKanbanSelect ? ordenarKanbanSelect.value : 'recentes';
+            const dataEventoMs = (str) => {
+                const n = normalizarData(str);
+                if (!/^\d{2}\/\d{2}\/\d{4}$/.test(n)) return Number.MAX_SAFE_INTEGER;
+                const [d, m, y] = n.split('/').map(Number);
+                return new Date(y, m - 1, d).getTime();
+            };
+
             kanbanBoard.innerHTML = listas.map(col => {
                 const cards = filtradas.filter(p => (p.status || 'Enviada') === col.nome);
+                if (ordem === 'data_evento') {
+                    cards.sort((a, b) => dataEventoMs(a.dataEvento) - dataEventoMs(b.dataEvento));
+                } else if (ordem === 'maior_valor') {
+                    cards.sort((a, b) => parseValorBR(b.investimento) - parseValorBR(a.investimento));
+                } else if (ordem === 'menor_valor') {
+                    cards.sort((a, b) => parseValorBR(a.investimento) - parseValorBR(b.investimento));
+                } else if (ordem === 'nome') {
+                    cards.sort((a, b) => String(a.nomeCliente || '').localeCompare(String(b.nomeCliente || ''), 'pt-BR'));
+                }
                 const corCls = PALETA_CORES[col.cor] || PALETA_CORES.pink;
                 const ehPadrao = ['rascunho', 'enviada', 'negociacao', 'fechada', 'perdida'].includes(col.id);
                 return `
@@ -2317,6 +2342,7 @@
 
         buscaKanbanInput.addEventListener('input', renderizarKanban);
         filtroMesKanban.addEventListener('change', renderizarKanban);
+        ordenarKanbanSelect.addEventListener('change', renderizarKanban);
         exportarCsvKanbanBtn.addEventListener('click', () => exportarCsvBtn.click());
         recarregarKanbanBtn.addEventListener('click', async () => {
             recarregarKanbanBtn.classList.add('animate-spin');
