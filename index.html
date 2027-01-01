@@ -68,6 +68,10 @@
             </nav>
         </div>
         <div class="p-4 border-t border-gray-100 space-y-2">
+            <div id="supabaseBadgeSidebar" class="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-[11px] font-semibold text-gray-600">
+                <span id="supabaseDotSidebar" class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="supabaseTxtSidebar">Conectando ao Supabase...</span>
+            </div>
             <button id="atualizarAppBtn" type="button" class="w-full bg-gray-50 text-gray-600 border border-gray-200 font-semibold py-2 px-3 rounded-lg hover:bg-gray-100 transition duration-300 text-xs">
                 &#8635; Atualizar app
             </button>
@@ -213,7 +217,13 @@
     <section id="viewKanban" class="hidden w-full">
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-                <h1 class="text-xl font-bold text-pink-600">Gerenciar Propostas</h1>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl font-bold text-pink-600">Gerenciar Propostas</h1>
+                    <span id="supabaseBadgeKanban" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span id="supabaseDotKanban" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="supabaseTxtKanban">Sincronizando...</span>
+                    </span>
+                </div>
                 <p id="statusSyncKanban" class="text-xs text-gray-500">Arraste os cards entre as listas para mudar o status</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1801,23 +1811,84 @@
             };
         }
 
+        function atualizarIndicadorSupabase(estado, detalhe = '') {
+            // estado: 'syncing' | 'online' | 'offline'
+            const configs = {
+                syncing: {
+                    dot: 'bg-amber-400 animate-pulse',
+                    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+                    texto: detalhe || 'Sincronizando Supabase...'
+                },
+                online: {
+                    dot: 'bg-emerald-500',
+                    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    texto: detalhe || 'Sincronizado com Supabase'
+                },
+                offline: {
+                    dot: 'bg-red-500',
+                    badge: 'bg-red-50 text-red-700 border-red-200',
+                    texto: detalhe || 'Offline (cache local)'
+                }
+            };
+            const c = configs[estado] || configs.syncing;
+            if (statusSyncNuvem) statusSyncNuvem.textContent = c.texto;
+
+            const sbBadge = document.getElementById('supabaseBadgeSidebar');
+            const sbDot = document.getElementById('supabaseDotSidebar');
+            const sbTxt = document.getElementById('supabaseTxtSidebar');
+            if (sbBadge && sbDot && sbTxt) {
+                sbBadge.className = `flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border text-[11px] font-semibold ${c.badge}`;
+                sbDot.className = `inline-block w-2 h-2 rounded-full shrink-0 ${c.dot}`;
+                sbTxt.textContent = c.texto;
+            }
+
+            const kbBadge = document.getElementById('supabaseBadgeKanban');
+            const kbDot = document.getElementById('supabaseDotKanban');
+            const kbTxt = document.getElementById('supabaseTxtKanban');
+            if (kbBadge && kbDot && kbTxt) {
+                kbBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${c.badge}`;
+                kbDot.className = `w-2 h-2 rounded-full shrink-0 ${c.dot}`;
+                kbTxt.textContent = c.texto;
+            }
+        }
+
         async function sincronizarHistoricoDaPlanilha() {
-            statusSyncNuvem.textContent = 'Sincronizando com Supabase...';
+            atualizarIndicadorSupabase('syncing');
             try {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/propostas?select=*&order=created_at.desc&limit=100`, {
+                const locaisAntes = lerHistorico();
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/propostas?select=*&order=created_at.desc&limit=200`, {
                     headers: SUPABASE_HEADERS
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const rows = await res.json();
-                const normalizadas = rows.map(deLinhaSupabase);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizadas));
+                const remotas = rows.map(deLinhaSupabase);
+                const idsRemotos = new Set(remotas.map(r => String(r.id)));
+
+                // Sobe automaticamente propostas locais que ainda não estavam no Supabase
+                const faltandoSubir = locaisAntes.filter(l => l && l.id && !idsRemotos.has(String(l.id)));
+                for (const p of faltandoSubir) {
+                    try {
+                        await fetch(`${SUPABASE_URL}/rest/v1/propostas`, {
+                            method: 'POST',
+                            headers: { ...SUPABASE_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+                            body: JSON.stringify(paraLinhaSupabase(p))
+                        });
+                        remotas.push(p);
+                    } catch {}
+                }
+
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(remotas.slice(0, 200)));
                 atualizarContadorHistorico();
                 popularFiltroMeses();
+                if (typeof contadorSidebar !== 'undefined' && contadorSidebar) {
+                    contadorSidebar.textContent = remotas.length;
+                }
                 renderizarHistorico(buscaHistoricoInput.value);
-                statusSyncNuvem.textContent = 'Sincronizado com Supabase';
+                const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                atualizarIndicadorSupabase('online', `Supabase sincronizado (${hora})`);
             } catch (err) {
                 console.warn('Erro ao sincronizar Supabase:', err);
-                statusSyncNuvem.textContent = 'Offline — exibindo dados locais';
+                atualizarIndicadorSupabase('offline', 'Offline — cache local');
             }
         }
 
@@ -1836,21 +1907,27 @@
             popularFiltroMeses();
 
             try {
+                atualizarIndicadorSupabase('syncing', 'Salvando no Supabase...');
+                let resSave;
                 if (ehAtualizacao) {
-                    await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(registro.id)}`, {
+                    resSave = await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(registro.id)}`, {
                         method: 'PATCH',
                         headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
                         body: JSON.stringify(paraLinhaSupabase(registro))
                     });
                 } else {
-                    await fetch(`${SUPABASE_URL}/rest/v1/propostas`, {
+                    resSave = await fetch(`${SUPABASE_URL}/rest/v1/propostas`, {
                         method: 'POST',
                         headers: { ...SUPABASE_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
                         body: JSON.stringify(paraLinhaSupabase(registro))
                     });
                 }
+                if (!resSave.ok) throw new Error(`HTTP ${resSave.status}`);
+                const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                atualizarIndicadorSupabase('online', `Supabase sincronizado (${hora})`);
             } catch (err) {
                 console.warn('Falha ao salvar/atualizar no Supabase:', err);
+                atualizarIndicadorSupabase('offline', 'Salvo local (falha Supabase)');
             }
             if (ehAtualizacao && idEmEdicao === registro.id) {
                 sairModoEdicao();
@@ -2421,8 +2498,17 @@
                 return new Date(y, m - 1, d).getTime();
             };
 
-            kanbanBoard.innerHTML = listas.map(col => {
-                const cards = filtradas.filter(p => (p.status || 'Enviada') === col.nome);
+            const nomesListas = new Set(listas.map(l => l.nome));
+            const primeiraColunaNome = listas[0] ? listas[0].nome : 'Enviada';
+
+            kanbanBoard.innerHTML = listas.map((col, colIdx) => {
+                const cards = filtradas.filter(p => {
+                    const st = p.status || 'Enviada';
+                    if (st === col.nome) return true;
+                    // Se o status da proposta não corresponder a nenhuma coluna existente, mostra na 1ª coluna
+                    if (colIdx === 0 && !nomesListas.has(st)) return true;
+                    return false;
+                });
                 if (ordem === 'data_evento') {
                     cards.sort((a, b) => dataEventoMs(a.dataEvento) - dataEventoMs(b.dataEvento));
                 } else if (ordem === 'maior_valor') {
@@ -3107,7 +3193,10 @@
             }, 'image/png');
         });
 
-        window.onload = carregarDadosDoGoogleSheets;
+        window.onload = () => {
+            carregarDadosDoGoogleSheets();
+            sincronizarHistoricoDaPlanilha();
+        };
         gerarBtn.addEventListener('click', gerarPDF);
     </script>
 </body>
