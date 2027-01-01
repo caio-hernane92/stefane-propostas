@@ -217,6 +217,39 @@
                 <button id="novaListaBtn" type="button" class="px-3 py-1.5 bg-pink-600 text-white rounded-lg font-bold text-xs hover:bg-pink-700 transition">+ Nova lista</button>
             </div>
         </div>
+        <!-- Dashboard Resumo Comercial -->
+        <div id="kanbanDashboard" class="mb-4 space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-semibold text-gray-500">Total de Propostas</p>
+                    <p id="dashTotalQtd" class="text-xl font-bold text-gray-800 mt-0.5">0</p>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-semibold text-amber-600">Em Aberto (R$)</p>
+                    <p id="dashValorAberto" class="text-lg font-bold text-amber-700 mt-0.5">R$ 0,00</p>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-semibold text-green-600">Fechado (R$)</p>
+                    <p id="dashValorFechado" class="text-lg font-bold text-green-700 mt-0.5">R$ 0,00</p>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                    <p class="text-[11px] font-semibold text-pink-600">Ticket Médio</p>
+                    <p id="dashTicketMedio" class="text-lg font-bold text-pink-700 mt-0.5">R$ 0,00</p>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm col-span-2 sm:col-span-1">
+                    <p class="text-[11px] font-semibold text-blue-600">Conversão</p>
+                    <p id="dashConversao" class="text-xl font-bold text-blue-700 mt-0.5">0%</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-gray-600">Distribuição por Status</span>
+                    <span id="dashResumoLegenda" class="text-[10px] text-gray-400"></span>
+                </div>
+                <div id="dashBarraStatus" class="w-full h-3 bg-gray-100 rounded-full overflow-hidden flex"></div>
+            </div>
+        </div>
+
         <div id="kanbanBoard" class="flex gap-4 overflow-x-auto pb-6 items-start min-h-[65vh]"></div>
     </section>
 
@@ -2039,6 +2072,81 @@
             }
         }
 
+        function parseValorBR(v) {
+            const s = String(v || '').replace(/[^\d.,]/g, '').trim();
+            if (!s) return 0;
+            if (s.includes(',') && s.includes('.')) {
+                return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+            }
+            if (s.includes(',')) return parseFloat(s.replace(',', '.')) || 0;
+            return parseFloat(s) || 0;
+        }
+
+        function formatarBRL(num) {
+            return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function atualizarDashboardKanban(filtradas, listas) {
+            const dashTotalQtd = document.getElementById('dashTotalQtd');
+            const dashValorAberto = document.getElementById('dashValorAberto');
+            const dashValorFechado = document.getElementById('dashValorFechado');
+            const dashTicketMedio = document.getElementById('dashTicketMedio');
+            const dashConversao = document.getElementById('dashConversao');
+            const dashBarraStatus = document.getElementById('dashBarraStatus');
+            const dashResumoLegenda = document.getElementById('dashResumoLegenda');
+            if (!dashTotalQtd) return;
+
+            const total = filtradas.length;
+            let somaTotal = 0;
+            let somaFechado = 0;
+            let somaAberto = 0;
+            let qtdFechadas = 0;
+
+            filtradas.forEach(p => {
+                const val = parseValorBR(p.investimento);
+                const st = p.status || 'Enviada';
+                somaTotal += val;
+                if (st === 'Fechada') {
+                    somaFechado += val;
+                    qtdFechadas++;
+                } else if (st !== 'Perdida' && st !== 'Rascunho') {
+                    somaAberto += val;
+                }
+            });
+
+            const ticket = total > 0 ? somaTotal / total : 0;
+            const taxa = total > 0 ? Math.round((qtdFechadas / total) * 100) : 0;
+
+            dashTotalQtd.textContent = total;
+            dashValorAberto.textContent = formatarBRL(somaAberto);
+            dashValorFechado.textContent = formatarBRL(somaFechado);
+            dashTicketMedio.textContent = formatarBRL(ticket);
+            dashConversao.textContent = `${taxa}%`;
+
+            const COR_BARRA = {
+                slate: 'bg-slate-400', blue: 'bg-blue-500', yellow: 'bg-amber-400',
+                green: 'bg-green-500', red: 'bg-red-500', pink: 'bg-pink-500',
+                purple: 'bg-purple-500', teal: 'bg-teal-500'
+            };
+
+            if (total === 0) {
+                dashBarraStatus.innerHTML = '';
+                dashResumoLegenda.textContent = 'Sem propostas no período';
+                return;
+            }
+
+            const segmentos = listas.map(l => {
+                const qtd = filtradas.filter(p => (p.status || 'Enviada') === l.nome).length;
+                if (qtd === 0) return '';
+                const pct = (qtd / total) * 100;
+                const cor = COR_BARRA[l.cor] || 'bg-pink-500';
+                return `<div class="${cor} h-full transition-all" style="width:${pct}%" title="${l.nome}: ${qtd} (${Math.round(pct)}%)"></div>`;
+            }).join('');
+
+            dashBarraStatus.innerHTML = segmentos;
+            dashResumoLegenda.textContent = `${qtdFechadas} fechada(s) de ${total}`;
+        }
+
         function renderizarKanban() {
             const listas = lerListasStatus();
             const termo = buscaKanbanInput.value.trim().toLowerCase();
@@ -2051,6 +2159,8 @@
                 if (termo && !((item.nomeCliente || '').toLowerCase().includes(termo) || (item.tipo || '').toLowerCase().includes(termo))) return false;
                 return true;
             });
+
+            atualizarDashboardKanban(filtradas, listas);
 
             kanbanBoard.innerHTML = listas.map(col => {
                 const cards = filtradas.filter(p => (p.status || 'Enviada') === col.nome);
