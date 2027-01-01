@@ -232,7 +232,7 @@
             <label class="block text-gray-700 font-bold mb-2">Valor do Investimento *</label>
             <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-sm pointer-events-none">R$</span>
-                <input type="text" id="investimentoInput" placeholder="1.450,00" class="w-full pl-9 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
+                <input type="text" id="investimentoInput" inputmode="numeric" placeholder="0,00" class="w-full pl-9 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
             </div>
         </div>
 
@@ -447,7 +447,7 @@
                         <label class="block text-xs font-bold text-gray-700 mb-1">Valor Total *</label>
                         <div class="relative">
                             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-xs pointer-events-none">R$</span>
-                            <input type="text" id="ctValor" placeholder="2.600,00" class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                            <input type="text" id="ctValor" inputmode="numeric" placeholder="0,00" class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
                         </div>
                     </div>
                     <div>
@@ -542,7 +542,7 @@
                 <label class="block text-xs font-bold text-gray-700 mb-1">Valor (opcional)</label>
                 <div class="relative">
                     <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-xs pointer-events-none">R$</span>
-                    <input type="text" id="pgValorInput" placeholder="1.300,00" class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    <input type="text" id="pgValorInput" inputmode="numeric" placeholder="0,00" class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
                 </div>
             </div>
             <div class="w-full mb-4">
@@ -872,37 +872,26 @@
             e.target.value = e.target.value.toUpperCase();
         });
 
+        function formatarMoedaComCentavos(raw) {
+            const digits = String(raw || '').replace(/\D/g, '');
+            if (!digits) return '';
+            const centavos = parseInt(digits, 10);
+            return (centavos / 100).toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
         investimentoInput.addEventListener('input', function(e) {
-            let valor = e.target.value.replace(/[^\d,]/g, '');
-            const partes = valor.split(',');
-            if (partes.length > 2) {
-                valor = partes[0] + ',' + partes.slice(1).join('');
-            }
-            if (valor.includes(',')) {
-                const [inteiro, decimal] = valor.split(',');
-                valor = inteiro + ',' + decimal.substring(0, 2);
-            }
-            const partesAjustadas = valor.split(',');
-            let parteInteira = partesAjustadas[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-            if (partesAjustadas.length > 1) {
-                e.target.value = parteInteira + ',' + partesAjustadas[1];
-            } else {
-                e.target.value = parteInteira;
-            }
+            e.target.value = formatarMoedaComCentavos(e.target.value);
         });
 
-        investimentoInput.addEventListener('blur', function(e) {
-            let valor = e.target.value;
-            if (!valor) return;
-            if (!valor.includes(',')) {
-                valor += ',00';
-            } else {
-                const partes = valor.split(',');
-                if (partes[1].length === 0) valor += '00';
-                else if (partes[1].length === 1) valor += '0';
-            }
-            e.target.value = valor;
-        });
+        const ctValorInput = document.getElementById('ctValor');
+        if (ctValorInput) {
+            ctValorInput.addEventListener('input', function(e) {
+                e.target.value = formatarMoedaComCentavos(e.target.value);
+            });
+        }
 
         function numeroParaExtensoPequeno(numStr) {
             let text = numStr.replace(',', '.');
@@ -3614,16 +3603,7 @@
         }
 
         pgValorInput.addEventListener('input', (e) => {
-            let v = e.target.value.replace(/[^\d,]/g, '');
-            const partes = v.split(',');
-            if (partes.length > 2) v = partes[0] + ',' + partes.slice(1).join('');
-            if (v.includes(',')) {
-                const [i, d] = v.split(',');
-                v = i + ',' + d.substring(0, 2);
-            }
-            const p = v.split(',');
-            p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            e.target.value = p.length > 1 ? p[0] + ',' + p[1] : p[0];
+            e.target.value = formatarMoedaComCentavos(e.target.value);
             desenharCardPagamento();
         });
         pgDescInput.addEventListener('input', desenharCardPagamento);
