@@ -765,6 +765,12 @@
         const grupoQtdPessoas = document.getElementById('grupoQtdPessoas');
 
         function ehFormatoSimplificado(tipo) {
+            // Verifica primeiro a flag da Coluna C da planilha (Sim)
+            const marcadoNaPlanilha = dadosPlanilha.some(
+                item => item.tipo === tipo && item.ehBarRestaurante
+            );
+            if (marcadoNaPlanilha) return true;
+            // Fallback por nome do modelo
             const norm = String(tipo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
             return (
                 (norm.includes('voz') && norm.includes('violao')) ||
@@ -1026,9 +1032,11 @@
                 if(colunas.length >= 2) {
                     const entregaVal = colunas[0];
                     const tipoVal = colunas[1];
+                    const barRestVal = (colunas[2] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+                    const ehBarRestaurante = barRestVal === 'sim' || barRestVal === 's' || barRestVal === 'true' || barRestVal === '1' || barRestVal === 'x';
                     
                     if(tipoVal && entregaVal) {
-                        dadosPlanilha.push({ entrega: entregaVal, tipo: tipoVal });
+                        dadosPlanilha.push({ entrega: entregaVal, tipo: tipoVal, ehBarRestaurante });
                     }
                 }
             }
