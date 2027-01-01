@@ -186,7 +186,6 @@
             </button>
             <button id="abrirHistoricoBtn" type="button" class="w-2/3 bg-gray-100 text-gray-700 font-semibold py-2 px-3 rounded-lg hover:bg-gray-200 transition duration-300 flex items-center justify-center gap-2 text-xs">
                 <span>Consultar Propostas</span>
-                <span id="contadorHistorico" class="bg-pink-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
             </button>
         </div>
 
@@ -1743,7 +1742,7 @@
 
         function atualizarContadorHistorico() {
             const listaTotal = lerHistorico();
-            contadorHistorico.textContent = listaTotal.length;
+            if (contadorHistorico) contadorHistorico.textContent = listaTotal.length;
 
             const lista = filtroMesAtivo
                 ? listaTotal.filter(i => normalizarData(i.dataEmissao).endsWith(filtroMesAtivo))
