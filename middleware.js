@@ -37,12 +37,36 @@ export default async function middleware(request) {
   if (request.method === 'POST' && url.pathname === '/login-auth') {
     const text = await request.text();
     const params = new URLSearchParams(text);
-    const user = params.get('usuario');
-    const pass = params.get('senha');
+    const user = (params.get('usuario') || '').trim();
+    const pass = params.get('senha') || '';
     const permanecer = params.get('permanecer') === '1';
 
-    // Valida com as variáveis seguras da Vercel
-    if (user === process.env.AUTH_USER && pass === process.env.AUTH_PASS) {
+    // Autentica via Supabase RPC (hash bcrypt protegido com RLS)
+    let autenticado = false;
+    try {
+      const supaUrl = process.env.SUPABASE_URL || 'https://mhlelxiimmvkgdjmoioh.supabase.co';
+      const supaKey = process.env.SUPABASE_KEY || 'sb_publishable_Ek3mMzIhUUc0wD30BqDPWA_XDkXA8mR';
+      const rpcRes = await fetch(`${supaUrl}/rest/v1/rpc/verificar_login`, {
+        method: 'POST',
+        headers: {
+          'apikey': supaKey,
+          'Authorization': `Bearer ${supaKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_usuario: user, p_senha: pass })
+      });
+      if (rpcRes.ok) {
+        const result = await rpcRes.json();
+        autenticado = result === true;
+      }
+    } catch {}
+
+    // Fallback seguro com variáveis de ambiente da Vercel (caso indisponibilidade temporária)
+    if (!autenticado && process.env.AUTH_USER && process.env.AUTH_PASS) {
+      autenticado = (user === process.env.AUTH_USER && pass === process.env.AUTH_PASS);
+    }
+
+    if (autenticado) {
       // Login aceito: 30 dias se "permanecer conectado", senão 1 hora
       const maxAge = permanecer ? 2592000 : 3600;
       return new Response(null, {

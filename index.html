@@ -234,6 +234,10 @@
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-sm pointer-events-none">R$</span>
                 <input type="text" id="investimentoInput" inputmode="numeric" placeholder="0,00" class="w-full pl-9 pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500">
             </div>
+            <div id="resumoSinalProposta" class="hidden mt-2 px-3 py-2 bg-pink-50 border border-pink-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-[11px] text-pink-700">
+                <span id="txtSinalProposta" class="font-semibold"></span>
+                <button id="btnPixSinalProposta" type="button" class="font-bold underline hover:text-pink-900">Gerar Card PIX do Sinal</button>
+            </div>
         </div>
 
         <div class="mb-6 w-full">
@@ -449,6 +453,10 @@
                             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-xs pointer-events-none">R$</span>
                             <input type="text" id="ctValor" inputmode="numeric" placeholder="0,00" class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
                         </div>
+                        <div id="resumoSinalContrato" class="hidden mt-1.5 text-[10px] text-pink-700 font-semibold space-y-0.5">
+                            <div id="txtSinalContrato"></div>
+                            <button id="btnPixSinalContrato" type="button" class="underline font-bold hover:text-pink-900">Gerar Card PIX do Sinal</button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Data Assinatura</label>
@@ -554,6 +562,7 @@
 
             <div class="w-full flex flex-wrap gap-2">
                 <button id="pgCopiarPixBtn" type="button" class="flex-1 bg-gray-100 text-gray-700 font-bold py-2.5 px-3 rounded-lg hover:bg-gray-200 transition text-xs">Copiar PIX</button>
+                <button id="pgReciboBtn" type="button" class="flex-1 bg-slate-600 text-white font-bold py-2.5 px-3 rounded-lg hover:bg-slate-700 transition text-xs">Recibo PDF</button>
                 <button id="pgBaixarImgBtn" type="button" class="flex-1 bg-pink-600 text-white font-bold py-2.5 px-3 rounded-lg hover:bg-pink-700 transition text-xs">Baixar Imagem</button>
                 <button id="pgWhatsAppBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2.5 px-3 rounded-lg hover:bg-green-700 transition text-xs">WhatsApp</button>
             </div>
@@ -888,14 +897,55 @@
             });
         }
 
+        function atualizarResumoSinal(inputEl, boxEl, txtEl) {
+            if (!inputEl || !boxEl || !txtEl) return;
+            const val = parseValorBR(inputEl.value);
+            if (!val || val <= 0) {
+                boxEl.classList.add('hidden');
+                return;
+            }
+            const metade = (val / 2).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            txtEl.textContent = `Sinal (50%): R$ ${metade} • Restante (50%): R$ ${metade}`;
+            boxEl.classList.remove('hidden');
+        }
+
+        const resumoSinalProposta = document.getElementById('resumoSinalProposta');
+        const txtSinalProposta = document.getElementById('txtSinalProposta');
+        const btnPixSinalProposta = document.getElementById('btnPixSinalProposta');
+        const resumoSinalContrato = document.getElementById('resumoSinalContrato');
+        const txtSinalContrato = document.getElementById('txtSinalContrato');
+        const btnPixSinalContrato = document.getElementById('btnPixSinalContrato');
+
         investimentoInput.addEventListener('input', function(e) {
             e.target.value = formatarMoedaComCentavos(e.target.value);
+            atualizarResumoSinal(investimentoInput, resumoSinalProposta, txtSinalProposta);
         });
 
         const ctValorInput = document.getElementById('ctValor');
         if (ctValorInput) {
             ctValorInput.addEventListener('input', function(e) {
                 e.target.value = formatarMoedaComCentavos(e.target.value);
+                atualizarResumoSinal(ctValorInput, resumoSinalContrato, txtSinalContrato);
+            });
+        }
+
+        function abrirPixComSinal(valorStr, clienteNome) {
+            const val = parseValorBR(valorStr);
+            if (!val || val <= 0) return;
+            const metade = (val / 2).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            pgValorInput.value = metade;
+            pgDescInput.value = clienteNome ? `Sinal 50% - ${clienteNome}` : 'Sinal 50%';
+            navegarPara('pagamento');
+        }
+
+        if (btnPixSinalProposta) {
+            btnPixSinalProposta.addEventListener('click', () => {
+                abrirPixComSinal(investimentoInput.value, nomeClienteInput.value.trim());
+            });
+        }
+        if (btnPixSinalContrato) {
+            btnPixSinalContrato.addEventListener('click', () => {
+                abrirPixComSinal(ctValorInput.value, document.getElementById('ctNome').value.trim());
             });
         }
 
@@ -3286,6 +3336,7 @@
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
                         <button type="button" data-ct-acao="ver" data-id="${c.id}" class="flex-1 bg-pink-100 text-pink-700 text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-200">Ver</button>
                         <button type="button" data-ct-acao="pdf" data-id="${c.id}" class="flex-1 bg-pink-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-pink-700">PDF</button>
+                        <button type="button" data-ct-acao="recibo" data-id="${c.id}" class="flex-1 bg-slate-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-slate-700">Recibo</button>
                         <button type="button" data-ct-acao="zap" data-id="${c.id}" class="flex-1 bg-green-600 text-white text-[11px] font-bold py-1.5 px-2 rounded hover:bg-green-700">Zap</button>
                         <button type="button" data-ct-acao="editar" data-id="${c.id}" class="flex-1 bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-amber-100">Editar</button>
                         <button type="button" data-ct-acao="excluir" data-id="${c.id}" class="bg-red-50 text-red-600 text-[11px] font-semibold py-1.5 px-2 rounded hover:bg-red-100">&times;</button>
@@ -3385,6 +3436,21 @@
             } else if (acao === 'pdf') {
                 const res = await construirContratoBlob(item);
                 if (res) baixarBlob(res.blob, res.nomeArquivo);
+            } else if (acao === 'recibo') {
+                const op = prompt('Qual recibo deseja gerar?\n1 - Sinal (50%)\n2 - Quitação restante (50%)\n3 - Pagamento integral (100%)', '1');
+                if (!op) return;
+                const total = parseValorBR(item.valor);
+                const valRecibo = op.trim() === '3' ? total : total / 2;
+                const descRecibo = op.trim() === '2'
+                    ? 'quitação restante (50%)'
+                    : (op.trim() === '3' ? 'pagamento integral (100%)' : 'sinal de reserva (50%)');
+                await gerarReciboPDF({
+                    pagador: item.nomeContratante,
+                    cpfCnpj: item.cpfCnpj,
+                    valor: valRecibo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                    referente: `${descRecibo} da apresentação artística (${item.titulo || 'Show Stefane Albuquerque'}) no dia ${normalizarData(item.dataEvento)}`,
+                    pix: item.pix || 'Chave PIX (Celular): 62981817177 - Banco C6'
+                });
             } else if (acao === 'zap') {
                 const res = await construirContratoBlob(item);
                 if (!res) return;
@@ -3615,6 +3681,118 @@
             desenharCardPagamento();
         });
         pgDescInput.addEventListener('input', desenharCardPagamento);
+
+        async function gerarReciboPDF({ pagador, cpfCnpj, valor, referente, pix }) {
+            const pdfDoc = await PDFDocument.create();
+            const fontN = await pdfDoc.embedFont(StandardFonts.Helvetica);
+            const fontB = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontI = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+            const pageW = 595.28, pageH = 841.89, margin = 48;
+            const page = pdfDoc.addPage([pageW, pageH]);
+            const corRosa = rgb(0.86, 0.15, 0.47);
+            const corPreto = rgb(0.11, 0.11, 0.13);
+            const corCinza = rgb(0.35, 0.37, 0.42);
+
+            // Borda externa elegante
+            page.drawRectangle({
+                x: margin - 12,
+                y: pageH - 470,
+                width: pageW - (margin - 12) * 2,
+                height: 430,
+                borderColor: corRosa,
+                borderWidth: 1.5,
+                color: rgb(1, 1, 1)
+            });
+
+            // Logo
+            try {
+                const logoBytes = await fetch('./logo.png').then(r => r.arrayBuffer());
+                const logoImg = await pdfDoc.embedPng(logoBytes);
+                const maxW = 160;
+                const lh = (logoImg.height / logoImg.width) * maxW;
+                page.drawImage(logoImg, { x: (pageW - maxW) / 2, y: pageH - 108, width: maxW, height: lh });
+            } catch {}
+
+            const titulo = 'RECIBO DE PAGAMENTO';
+            const tw = fontB.widthOfTextAtSize(titulo, 18);
+            page.drawText(titulo, { x: (pageW - tw) / 2, y: pageH - 142, size: 18, font: fontB, color: corRosa });
+
+            // Caixa de Valor
+            const valorExtenso = numeroParaExtensoReais(valor);
+            page.drawRectangle({ x: margin + 12, y: pageH - 200, width: pageW - (margin + 12) * 2, height: 44, color: rgb(0.99, 0.95, 0.97), borderColor: rgb(0.97, 0.66, 0.83), borderWidth: 1 });
+            const valTxt = `VALOR: R$ ${valor}`;
+            page.drawText(valTxt, { x: margin + 26, y: pageH - 183, size: 16, font: fontB, color: corRosa });
+            const extW = fontI.widthOfTextAtSize(valorExtenso, 10.5);
+            page.drawText(valorExtenso, { x: pageW - margin - 26 - extW, y: pageH - 182, size: 10.5, font: fontI, color: corCinza });
+
+            // Corpo do recibo com quebra de linha
+            const hojeBr = isoParaBr(new Date().toISOString().slice(0, 10));
+            const corpo = `Recebemos de ${pagador}${cpfCnpj ? `, inscrito(a) no CPF/CNPJ sob o nº ${cpfCnpj}` : ''}, a importância de R$ ${valor} ${valorExtenso}, referente a ${referente}.`;
+            const usableW = pageW - (margin + 16) * 2;
+            const palavras = corpo.split(' ');
+            let linha = '';
+            const linhas = [];
+            palavras.forEach(p => {
+                const teste = linha ? `${linha} ${p}` : p;
+                if (fontN.widthOfTextAtSize(teste, 12) > usableW) {
+                    if (linha) linhas.push(linha);
+                    linha = p;
+                } else {
+                    linha = teste;
+                }
+            });
+            if (linha) linhas.push(linha);
+
+            let y = pageH - 242;
+            linhas.forEach(l => {
+                page.drawText(l, { x: margin + 16, y, size: 12, font: fontN, color: corPreto });
+                y -= 18;
+            });
+
+            if (pix) {
+                page.drawText(`Forma de pagamento: PIX (${pix})`, { x: margin + 16, y: y - 14, size: 10, font: fontI, color: corCinza });
+            }
+            page.drawText(`Para maior clareza, firmamos o presente recibo dando plena e geral quitação da parcela acima.`, { x: margin + 16, y: pageH - 335, size: 10, font: fontN, color: corCinza });
+            page.drawText(`Goiânia - GO, ${hojeBr}.`, { x: margin + 16, y: pageH - 360, size: 11, font: fontN, color: corPreto });
+
+            // Assinatura
+            const lineX1 = (pageW - 280) / 2;
+            page.drawLine({ start: { x: lineX1, y: pageH - 412 }, end: { x: lineX1 + 280, y: pageH - 412 }, thickness: 1, color: corPreto });
+            const ass1 = 'STEFANE ALBUQUERQUE DO PRADO ESPERANDIR';
+            page.drawText(ass1, { x: (pageW - fontB.widthOfTextAtSize(ass1, 9.5)) / 2, y: pageH - 427, size: 9.5, font: fontB, color: corPreto });
+            const ass2 = 'CNPJ: 53.488.055/0001-59';
+            page.drawText(ass2, { x: (pageW - fontN.widthOfTextAtSize(ass2, 9)) / 2, y: pageH - 440, size: 9, font: fontN, color: corCinza });
+
+            const pdfBytes = await pdfDoc.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const nomeSan = String(pagador || 'Cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9\s]/g, '').trim().replace(/\s+/g, '_');
+            baixarBlob(blob, `Recibo_Stefane_${nomeSan}_${hojeBr.replace(/\//g, '-')}.pdf`);
+        }
+
+        const pgReciboBtn = document.getElementById('pgReciboBtn');
+        if (pgReciboBtn) {
+            pgReciboBtn.addEventListener('click', async () => {
+                const valor = pgValorInput.value.trim();
+                if (!valor) {
+                    statusPagamentoMsg.textContent = 'Informe o Valor (R$) para gerar o recibo.';
+                    statusPagamentoMsg.className = 'text-center text-xs font-semibold text-red-500 mt-3 block';
+                    return;
+                }
+                const pagador = (prompt('Nome completo de quem realizou o pagamento:', '') || '').trim();
+                if (!pagador) return;
+                const cpfCnpj = (prompt('CPF ou CNPJ (opcional):', '') || '').trim();
+                const referente = pgDescInput.value.trim() || 'apresentação artística da cantora Stefane Albuquerque';
+                await gerarReciboPDF({
+                    pagador,
+                    cpfCnpj,
+                    valor,
+                    referente,
+                    pix: 'Chave PIX (Celular): 62981817177 - Banco C6'
+                });
+                statusPagamentoMsg.textContent = 'Recibo em PDF gerado com sucesso!';
+                statusPagamentoMsg.className = 'text-center text-xs font-semibold text-green-600 mt-3 block';
+            });
+        }
 
         pgCopiarPixBtn.addEventListener('click', async () => {
             try {
