@@ -61,6 +61,10 @@
                     <span>&#128196;</span>
                     <span>Gerar Contrato</span>
                 </button>
+                <button type="button" data-nav="pagamento" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-pink-50 hover:text-pink-700 transition">
+                    <span>&#128179;</span>
+                    <span>Dados de Pagamento</span>
+                </button>
             </nav>
         </div>
         <div class="p-4 border-t border-gray-100 space-y-2">
@@ -381,6 +385,32 @@
                 </div>
                 <p id="statusContratoMsg" class="text-center text-xs font-semibold hidden"></p>
             </div>
+        </div>
+    </section>
+
+    <!-- VIEW 4: Dados de Pagamento -->
+    <section id="viewPagamento" class="hidden w-full max-w-md mx-auto">
+        <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-200 flex flex-col items-center">
+            <h1 class="text-2xl font-bold text-pink-600 mb-1">Dados de Pagamento</h1>
+            <p class="text-xs text-gray-500 mb-4 text-center">Informe o valor (opcional) e gere a imagem pronta para o WhatsApp.</p>
+
+            <div class="w-full mb-3">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Valor (R$) (opcional)</label>
+                <input type="text" id="pgValorInput" placeholder="Ex: 1.300,00" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+            <div class="w-full mb-4">
+                <label class="block text-xs font-bold text-gray-700 mb-1">Descrição (opcional)</label>
+                <input type="text" id="pgDescInput" placeholder="Ex: Sinal 50% / Quitação" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500">
+            </div>
+
+            <canvas id="pagamentoCanvas" width="720" height="1140" class="w-full max-w-[300px] rounded-xl shadow-md border border-pink-100 mb-4"></canvas>
+
+            <div class="w-full flex flex-wrap gap-2">
+                <button id="pgCopiarPixBtn" type="button" class="flex-1 bg-gray-100 text-gray-700 font-bold py-2.5 px-3 rounded-lg hover:bg-gray-200 transition text-xs">Copiar PIX</button>
+                <button id="pgBaixarImgBtn" type="button" class="flex-1 bg-pink-600 text-white font-bold py-2.5 px-3 rounded-lg hover:bg-pink-700 transition text-xs">Baixar Imagem</button>
+                <button id="pgWhatsAppBtn" type="button" class="flex-1 bg-green-600 text-white font-bold py-2.5 px-3 rounded-lg hover:bg-green-700 transition text-xs">WhatsApp</button>
+            </div>
+            <p id="statusPagamentoMsg" class="text-center text-xs font-semibold mt-3 hidden"></p>
         </div>
     </section>
 
@@ -2098,6 +2128,7 @@
         const viewGerar = document.getElementById('viewGerar');
         const viewKanban = document.getElementById('viewKanban');
         const viewContrato = document.getElementById('viewContrato');
+        const viewPagamento = document.getElementById('viewPagamento');
         const kanbanBoard = document.getElementById('kanbanBoard');
         const buscaKanbanInput = document.getElementById('buscaKanbanInput');
         const filtroMesKanban = document.getElementById('filtroMesKanban');
@@ -2143,10 +2174,12 @@
         function navegarPara(view) {
             const ehKanban = view === 'kanban';
             const ehContrato = view === 'contrato';
-            viewGerar.classList.toggle('hidden', ehKanban || ehContrato);
+            const ehPagamento = view === 'pagamento';
+            viewGerar.classList.toggle('hidden', ehKanban || ehContrato || ehPagamento);
             viewKanban.classList.toggle('hidden', !ehKanban);
             viewContrato.classList.toggle('hidden', !ehContrato);
-            mobileTituloView.textContent = ehKanban ? 'Gerenciar Propostas' : (ehContrato ? 'Gerar Contrato' : 'Gerar Proposta');
+            viewPagamento.classList.toggle('hidden', !ehPagamento);
+            mobileTituloView.textContent = ehKanban ? 'Gerenciar Propostas' : (ehContrato ? 'Gerar Contrato' : (ehPagamento ? 'Dados de Pagamento' : 'Gerar Proposta'));
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 const ativo = btn.dataset.nav === view;
                 btn.className = ativo
@@ -2166,6 +2199,9 @@
             if (ehContrato) {
                 popularSelectPropostasContrato();
                 sincronizarHistoricoDaPlanilha().then(() => popularSelectPropostasContrato());
+            }
+            if (ehPagamento) {
+                desenharCardPagamento();
             }
         }
 
@@ -2909,6 +2945,161 @@
         });
 
         popularMesesKanban();
+
+        // === DADOS DE PAGAMENTO (IMAGEM DINÂMICA COM LOGO E VALOR) ===
+        const pgValorInput = document.getElementById('pgValorInput');
+        const pgDescInput = document.getElementById('pgDescInput');
+        const pagamentoCanvas = document.getElementById('pagamentoCanvas');
+        const pgCopiarPixBtn = document.getElementById('pgCopiarPixBtn');
+        const pgBaixarImgBtn = document.getElementById('pgBaixarImgBtn');
+        const pgWhatsAppBtn = document.getElementById('pgWhatsAppBtn');
+        const statusPagamentoMsg = document.getElementById('statusPagamentoMsg');
+
+        const logoPagamentoImg = new Image();
+        logoPagamentoImg.src = 'logo.png';
+        logoPagamentoImg.onload = () => {
+            if (!viewPagamento.classList.contains('hidden')) desenharCardPagamento();
+        };
+
+        function desenharCardPagamento() {
+            const ctx = pagamentoCanvas.getContext('2d');
+            const w = pagamentoCanvas.width, h = pagamentoCanvas.height;
+
+            // Fundo degradê rosa pastel
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#fbcfe8');
+            grad.addColorStop(0.5, '#f9a8d4');
+            grad.addColorStop(1, '#f472b6');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Cartão branco arredondado
+            const cx = 54, cy = 70, cw = w - 108, ch = h - 140, r = 36;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(cx + r, cy);
+            ctx.arcTo(cx + cw, cy, cx + cw, cy + ch, r);
+            ctx.arcTo(cx + cw, cy + ch, cx, cy + ch, r);
+            ctx.arcTo(cx, cy + ch, cx, cy, r);
+            ctx.arcTo(cx, cy, cx + cw, cy, r);
+            ctx.closePath();
+            ctx.fill();
+
+            // Logo Stefane Albuquerque
+            if (logoPagamentoImg.complete && logoPagamentoImg.naturalWidth > 0) {
+                const maxW = 320;
+                const aspect = logoPagamentoImg.naturalWidth / logoPagamentoImg.naturalHeight;
+                const lw = maxW;
+                const lh = maxW / aspect;
+                ctx.drawImage(logoPagamentoImg, (w - lw) / 2, 108, lw, lh);
+            }
+
+            // Cabeçalho
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#db2777';
+            ctx.font = 'bold 31px Helvetica, Arial, sans-serif';
+            ctx.fillText('DADOS PARA PAGAMENTO', w / 2, 290);
+
+            // Badge PIX
+            ctx.fillStyle = '#db2777';
+            ctx.beginPath();
+            ctx.roundRect(w / 2 - 58, 315, 116, 44, 22);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px Helvetica, Arial, sans-serif';
+            ctx.fillText('PIX', w / 2, 346);
+
+            let y = 435;
+            const desenharCampo = (label, value, big = false) => {
+                ctx.fillStyle = '#9ca3af';
+                ctx.font = 'bold 18px Helvetica, Arial, sans-serif';
+                ctx.fillText(label.toUpperCase(), w / 2, y);
+                ctx.fillStyle = big ? '#db2777' : '#111827';
+                ctx.font = `bold ${big ? 38 : 26}px Helvetica, Arial, sans-serif`;
+                ctx.fillText(value, w / 2, y + (big ? 44 : 34));
+                y += big ? 105 : 88;
+            };
+
+            const valorTxt = pgValorInput.value.trim();
+            const descTxt = pgDescInput.value.trim();
+            if (valorTxt) {
+                desenharCampo(descTxt || 'Valor a Pagar', `R$ ${valorTxt}`, true);
+            } else {
+                y += 15;
+            }
+
+            desenharCampo('Chave PIX (Celular)', '(62) 98181-7177');
+            desenharCampo('Banco', 'C6 Bank');
+            desenharCampo('Favorecida', 'Stefane Albuquerque');
+            ctx.fillStyle = '#374151';
+            ctx.font = 'bold 21px Helvetica, Arial, sans-serif';
+            ctx.fillText('do Prado Esperandir', w / 2, y - 30);
+            y += 10;
+            desenharCampo('CNPJ', '53.488.055/0001-59');
+
+            // Rodapé
+            ctx.fillStyle = '#9ca3af';
+            ctx.font = 'italic 20px Helvetica, Arial, sans-serif';
+            ctx.fillText('Envie o comprovante após realizar', w / 2, h - 135);
+            ctx.fillText('a transferência.', w / 2, h - 108);
+        }
+
+        pgValorInput.addEventListener('input', (e) => {
+            let v = e.target.value.replace(/[^\d,]/g, '');
+            const partes = v.split(',');
+            if (partes.length > 2) v = partes[0] + ',' + partes.slice(1).join('');
+            if (v.includes(',')) {
+                const [i, d] = v.split(',');
+                v = i + ',' + d.substring(0, 2);
+            }
+            const p = v.split(',');
+            p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            e.target.value = p.length > 1 ? p[0] + ',' + p[1] : p[0];
+            desenharCardPagamento();
+        });
+        pgDescInput.addEventListener('input', desenharCardPagamento);
+
+        pgCopiarPixBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText('62981817177');
+                statusPagamentoMsg.textContent = 'Chave PIX copiada: 62981817177';
+                statusPagamentoMsg.className = 'text-center text-xs font-semibold text-green-600 mt-3 block';
+            } catch {
+                alert('Chave PIX: 62981817177');
+            }
+        });
+
+        pgBaixarImgBtn.addEventListener('click', () => {
+            desenharCardPagamento();
+            pagamentoCanvas.toBlob((blob) => {
+                if (!blob) return;
+                baixarBlob(blob, 'Dados_Pagamento_Stefane.png');
+                statusPagamentoMsg.textContent = 'Imagem baixada com sucesso!';
+                statusPagamentoMsg.className = 'text-center text-xs font-semibold text-green-600 mt-3 block';
+            }, 'image/png');
+        });
+
+        pgWhatsAppBtn.addEventListener('click', () => {
+            desenharCardPagamento();
+            const vTxt = pgValorInput.value.trim();
+            const msg = `Seguem os dados para pagamento (PIX):\nChave (Celular): 62981817177\nBanco: C6 Bank\nFavorecida: Stefane Albuquerque do Prado Esperandir\nCNPJ: 53.488.055/0001-59${vTxt ? `\nValor: R$ ${vTxt}` : ''}`;
+            pagamentoCanvas.toBlob(async (blob) => {
+                if (!blob) return;
+                const file = new File([blob], 'Dados_Pagamento_Stefane.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ title: 'Dados para Pagamento', text: msg, files: [file] });
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
+                }
+                baixarBlob(blob, 'Dados_Pagamento_Stefane.png');
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+                statusPagamentoMsg.textContent = 'Imagem baixada! Anexe no WhatsApp.';
+                statusPagamentoMsg.className = 'text-center text-xs font-semibold text-green-600 mt-3 block';
+            }, 'image/png');
+        });
 
         window.onload = carregarDadosDoGoogleSheets;
         gerarBtn.addEventListener('click', gerarPDF);
