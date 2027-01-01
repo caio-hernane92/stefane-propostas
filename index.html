@@ -23,8 +23,51 @@
         }
     </script>
 </head>
-<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+<body class="bg-gray-100 min-h-screen flex flex-col lg:flex-row">
 
+    <!-- Barra superior mobile -->
+    <header class="lg:hidden bg-white border-b border-gray-200 px-4 py-2.5 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+        <div class="flex items-center gap-3">
+            <button id="menuToggleBtn" type="button" aria-label="Abrir menu" class="p-1.5 rounded-lg text-gray-700 hover:bg-pink-50 text-xl leading-none font-bold">&#9776;</button>
+            <img src="logo.png" alt="Logo" class="h-7 object-contain">
+        </div>
+        <span id="mobileTituloView" class="text-xs font-bold text-pink-600">Gerar Proposta</span>
+    </header>
+
+    <!-- Overlay mobile para fechar menu -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black bg-opacity-40 z-30 hidden lg:hidden"></div>
+
+    <!-- Menu Lateral (Sidebar) -->
+    <aside id="sidebarMenu" class="fixed lg:sticky top-0 left-0 h-screen w-64 bg-white border-r border-gray-200 flex flex-col justify-between z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+        <div class="p-5">
+            <div class="flex items-center justify-between mb-6">
+                <img src="logo.png" alt="Logo" class="max-h-12 object-contain">
+                <button id="fecharSidebarBtn" type="button" class="lg:hidden text-gray-500 hover:text-gray-800 text-2xl leading-none font-bold px-1">&times;</button>
+            </div>
+            <nav class="space-y-1.5">
+                <button type="button" data-nav="gerar" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-bold bg-pink-600 text-white transition">
+                    <span>&#43;</span>
+                    <span>Gerar Proposta</span>
+                </button>
+                <button type="button" data-nav="kanban" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-pink-50 hover:text-pink-700 transition">
+                    <span class="flex items-center gap-2.5">
+                        <span>&#9776;</span>
+                        <span>Gerenciar Propostas</span>
+                    </span>
+                    <span id="contadorSidebar" class="bg-pink-100 text-pink-700 text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-gray-100 space-y-2">
+            <p class="text-[10px] text-gray-400 text-center">Desenvolvido por Caio Hernane</p>
+        </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 min-w-0 p-4 lg:p-6">
+
+    <!-- VIEW 1: Gerar Proposta -->
+    <section id="viewGerar" class="flex items-center justify-center min-h-[calc(100vh-4rem)]">
     <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-md flex flex-col items-center">
         <!-- Logo carregada do arquivo logo.png na raiz do projeto -->
         <img src="logo.png" alt="Logo" class="mb-4 max-h-20 object-contain">
@@ -155,6 +198,29 @@
             <span class="text-right">Desenvolvido por Caio Hernane Costa Lima</span>
         </div>
     </div>
+    </section>
+
+    <!-- VIEW 2: Gerenciar Propostas (Kanban estilo Trello) -->
+    <section id="viewKanban" class="hidden w-full">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-bold text-pink-600">Gerenciar Propostas</h1>
+                <p id="statusSyncKanban" class="text-xs text-gray-500">Arraste os cards entre as listas para mudar o status</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="text" id="buscaKanbanInput" placeholder="Buscar cliente..." class="px-3 py-1.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-pink-500 w-44">
+                <select id="filtroMesKanban" class="px-2 py-1.5 border rounded-lg text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-pink-500">
+                    <option value="">Todos os meses</option>
+                </select>
+                <button id="recarregarKanbanBtn" type="button" title="Sincronizar" class="px-2.5 py-1.5 bg-pink-50 text-pink-700 rounded-lg font-bold text-sm hover:bg-pink-100 transition">&#8635;</button>
+                <button id="exportarCsvKanbanBtn" type="button" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-xs hover:bg-emerald-100 transition">Exportar CSV</button>
+                <button id="novaListaBtn" type="button" class="px-3 py-1.5 bg-pink-600 text-white rounded-lg font-bold text-xs hover:bg-pink-700 transition">+ Nova lista</button>
+            </div>
+        </div>
+        <div id="kanbanBoard" class="flex gap-4 overflow-x-auto pb-6 items-start min-h-[65vh]"></div>
+    </section>
+
+    </main>
 
     <!-- Modal de Pré-visualização do PDF -->
     <div id="previewModal" class="fixed inset-0 bg-black bg-opacity-70 z-50 hidden flex items-center justify-center p-4">
@@ -1839,6 +1905,336 @@
             statusMsg.textContent = texto;
             statusMsg.className = `text-center mt-4 text-sm font-semibold block ${corClasse}`;
         }
+
+        // === MENU LATERAL & KANBAN (ESTILO TRELLO) ===
+        const LISTAS_STORAGE_KEY = 'stefane_status_listas';
+        const LISTAS_PADRAO = [
+            { id: 'rascunho', nome: 'Rascunho', cor: 'slate', ordem: 1 },
+            { id: 'enviada', nome: 'Enviada', cor: 'blue', ordem: 2 },
+            { id: 'negociacao', nome: 'Em negociação', cor: 'yellow', ordem: 3 },
+            { id: 'fechada', nome: 'Fechada', cor: 'green', ordem: 4 },
+            { id: 'perdida', nome: 'Perdida', cor: 'red', ordem: 5 }
+        ];
+        const PALETA_CORES = {
+            slate: 'border-t-slate-500 bg-slate-50',
+            blue: 'border-t-blue-500 bg-blue-50',
+            yellow: 'border-t-amber-500 bg-amber-50',
+            green: 'border-t-green-500 bg-green-50',
+            red: 'border-t-red-500 bg-red-50',
+            pink: 'border-t-pink-500 bg-pink-50',
+            purple: 'border-t-purple-500 bg-purple-50',
+            teal: 'border-t-teal-500 bg-teal-50'
+        };
+
+        const menuToggleBtn = document.getElementById('menuToggleBtn');
+        const fecharSidebarBtn = document.getElementById('fecharSidebarBtn');
+        const sidebarMenu = document.getElementById('sidebarMenu');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+        const mobileTituloView = document.getElementById('mobileTituloView');
+        const viewGerar = document.getElementById('viewGerar');
+        const viewKanban = document.getElementById('viewKanban');
+        const kanbanBoard = document.getElementById('kanbanBoard');
+        const buscaKanbanInput = document.getElementById('buscaKanbanInput');
+        const filtroMesKanban = document.getElementById('filtroMesKanban');
+        const recarregarKanbanBtn = document.getElementById('recarregarKanbanBtn');
+        const exportarCsvKanbanBtn = document.getElementById('exportarCsvKanbanBtn');
+        const novaListaBtn = document.getElementById('novaListaBtn');
+        const statusSyncKanban = document.getElementById('statusSyncKanban');
+        const contadorSidebar = document.getElementById('contadorSidebar');
+
+        function lerListasStatus() {
+            try {
+                const salvo = JSON.parse(localStorage.getItem(LISTAS_STORAGE_KEY) || 'null');
+                if (Array.isArray(salvo) && salvo.length > 0) return salvo;
+            } catch {}
+            return LISTAS_PADRAO;
+        }
+
+        async function sincronizarListasSupabase() {
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/status_listas?select=*&order=ordem.asc,created_at.asc`, {
+                    headers: SUPABASE_HEADERS
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const rows = await res.json();
+                if (Array.isArray(rows) && rows.length > 0) {
+                    localStorage.setItem(LISTAS_STORAGE_KEY, JSON.stringify(rows));
+                }
+            } catch (err) {
+                console.warn('Usando listas locais:', err);
+            }
+        }
+
+        function abrirSidebar(abrir) {
+            sidebarMenu.classList.toggle('-translate-x-full', !abrir);
+            sidebarOverlay.classList.toggle('hidden', !abrir);
+        }
+
+        menuToggleBtn.addEventListener('click', () => abrirSidebar(true));
+        fecharSidebarBtn.addEventListener('click', () => abrirSidebar(false));
+        sidebarOverlay.addEventListener('click', () => abrirSidebar(false));
+
+        function navegarPara(view) {
+            const ehKanban = view === 'kanban';
+            viewGerar.classList.toggle('hidden', ehKanban);
+            viewKanban.classList.toggle('hidden', !ehKanban);
+            mobileTituloView.textContent = ehKanban ? 'Gerenciar Propostas' : 'Gerar Proposta';
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const ativo = btn.dataset.nav === view;
+                btn.className = ativo
+                    ? 'nav-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-bold bg-pink-600 text-white transition'
+                    : 'nav-btn w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-700 hover:bg-pink-50 hover:text-pink-700 transition';
+            });
+            abrirSidebar(false);
+            if (ehKanban) {
+                popularMesesKanban();
+                renderizarKanban();
+                sincronizarListasSupabase().then(() => renderizarKanban());
+                sincronizarHistoricoDaPlanilha().then(() => {
+                    popularMesesKanban();
+                    renderizarKanban();
+                });
+            }
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => navegarPara(btn.dataset.nav));
+        });
+
+        function popularMesesKanban() {
+            const lista = lerHistorico();
+            contadorSidebar.textContent = lista.length;
+            const mesesSet = new Set();
+            lista.forEach(item => {
+                const dt = normalizarData(item.dataEmissao);
+                if (/^\d{2}\/\d{2}\/\d{4}$/.test(dt)) mesesSet.add(dt.slice(3));
+            });
+            const meses = Array.from(mesesSet).sort((a, b) => {
+                const [ma, ya] = a.split('/').map(Number);
+                const [mb, yb] = b.split('/').map(Number);
+                return (yb * 100 + mb) - (ya * 100 + ma);
+            });
+            const atual = filtroMesKanban.value;
+            filtroMesKanban.innerHTML = '<option value="">Todos os meses</option>' +
+                meses.map(m => `<option value="${m}" ${m === atual ? 'selected' : ''}>${m}</option>`).join('');
+        }
+
+        async function moverCardParaStatus(id, novoStatus) {
+            const lista = lerHistorico();
+            const item = lista.find(p => String(p.id) === String(id));
+            if (!item || item.status === novoStatus) return;
+            item.status = novoStatus;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+            atualizarContadorHistorico();
+            renderizarKanban();
+            try {
+                await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                    body: JSON.stringify({ status: novoStatus, updated_at: new Date().toISOString() })
+                });
+                statusSyncKanban.textContent = `Card movido para "${novoStatus}"`;
+            } catch (err) {
+                console.warn('Falha ao atualizar status no Supabase:', err);
+            }
+        }
+
+        function renderizarKanban() {
+            const listas = lerListasStatus();
+            const termo = buscaKanbanInput.value.trim().toLowerCase();
+            const mes = filtroMesKanban.value;
+            const todas = lerHistorico();
+            contadorSidebar.textContent = todas.length;
+
+            const filtradas = todas.filter(item => {
+                if (mes && !normalizarData(item.dataEmissao).endsWith(mes)) return false;
+                if (termo && !((item.nomeCliente || '').toLowerCase().includes(termo) || (item.tipo || '').toLowerCase().includes(termo))) return false;
+                return true;
+            });
+
+            kanbanBoard.innerHTML = listas.map(col => {
+                const cards = filtradas.filter(p => (p.status || 'Enviada') === col.nome);
+                const corCls = PALETA_CORES[col.cor] || PALETA_CORES.pink;
+                const ehPadrao = ['rascunho', 'enviada', 'negociacao', 'fechada', 'perdida'].includes(col.id);
+                return `
+                <div class="kanban-col w-72 shrink-0 rounded-xl border border-gray-200 border-t-4 ${corCls} flex flex-col max-h-[75vh]" data-status="${col.nome}">
+                    <div class="p-3 border-b border-gray-200 flex items-center justify-between gap-2 bg-white bg-opacity-70 rounded-t-lg">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <h3 class="font-bold text-gray-800 text-sm truncate">${col.nome}</h3>
+                            <span class="bg-white border border-gray-200 text-gray-600 text-[11px] font-bold px-2 py-0.5 rounded-full">${cards.length}</span>
+                        </div>
+                        ${ehPadrao ? '' : `<button type="button" data-del-lista="${col.id}" title="Excluir lista" class="text-gray-400 hover:text-red-600 text-lg leading-none font-bold px-1">&times;</button>`}
+                    </div>
+                    <div class="kanban-dropzone p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-[120px]" data-status="${col.nome}">
+                        ${cards.length === 0 ? '<p class="text-[11px] text-gray-400 text-center py-6">Arraste uma proposta aqui</p>' : cards.map(item => `
+                            <div class="kanban-card bg-white rounded-lg p-3 border border-gray-200 shadow-sm hover:shadow transition cursor-grab active:cursor-grabbing" draggable="true" data-card-id="${item.id}">
+                                <div class="flex justify-between items-start gap-2">
+                                    <p class="font-bold text-gray-800 text-sm leading-tight">${item.nomeCliente}</p>
+                                    <span class="font-bold text-pink-600 text-xs whitespace-nowrap">R$ ${item.investimento}</span>
+                                </div>
+                                <p class="text-[11px] text-gray-500 mt-1">${item.tipo} &bull; ${item.tempoShow}h</p>
+                                ${item.dataEvento || item.localEvento ? `<p class="text-[10px] text-gray-400 mt-0.5 truncate">${[normalizarData(item.dataEvento), item.localEvento].filter(Boolean).join(' • ')}</p>` : ''}
+                                <div class="mt-2">
+                                    <select data-kanban-status="${item.id}" class="w-full text-[10px] font-semibold bg-gray-50 border border-gray-200 rounded px-1.5 py-1 text-gray-700">
+                                        ${listas.map(l => `<option value="${l.nome}" ${l.nome === (item.status || 'Enviada') ? 'selected' : ''}>Mover para: ${l.nome}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div class="mt-2 flex gap-1">
+                                    <button type="button" data-kacao="visualizar" data-id="${item.id}" class="flex-1 bg-pink-50 text-pink-700 text-[10px] font-bold py-1 rounded hover:bg-pink-100">Ver</button>
+                                    <button type="button" data-kacao="pdf" data-id="${item.id}" class="flex-1 bg-pink-600 text-white text-[10px] font-bold py-1 rounded hover:bg-pink-700">PDF</button>
+                                    <button type="button" data-kacao="whatsapp" data-id="${item.id}" class="flex-1 bg-green-600 text-white text-[10px] font-bold py-1 rounded hover:bg-green-700">Zap</button>
+                                    <button type="button" data-kacao="editar" data-id="${item.id}" class="flex-1 bg-amber-50 text-amber-700 text-[10px] font-bold py-1 rounded hover:bg-amber-100">Edit</button>
+                                    <button type="button" data-kacao="excluir" data-id="${item.id}" class="bg-red-50 text-red-600 text-[10px] font-bold py-1 px-1.5 rounded hover:bg-red-100">&times;</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+
+            // Drag & drop entre colunas
+            kanbanBoard.querySelectorAll('.kanban-card').forEach(card => {
+                card.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', card.dataset.cardId);
+                    card.classList.add('opacity-50');
+                });
+                card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
+            });
+            kanbanBoard.querySelectorAll('.kanban-dropzone').forEach(zone => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    zone.classList.add('bg-pink-100', 'bg-opacity-60', 'rounded-b-xl');
+                });
+                zone.addEventListener('dragleave', () => {
+                    zone.classList.remove('bg-pink-100', 'bg-opacity-60', 'rounded-b-xl');
+                });
+                zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    zone.classList.remove('bg-pink-100', 'bg-opacity-60', 'rounded-b-xl');
+                    const cardId = e.dataTransfer.getData('text/plain');
+                    const novoStatus = zone.dataset.status;
+                    if (cardId && novoStatus) moverCardParaStatus(cardId, novoStatus);
+                });
+            });
+        }
+
+        buscaKanbanInput.addEventListener('input', renderizarKanban);
+        filtroMesKanban.addEventListener('change', renderizarKanban);
+        exportarCsvKanbanBtn.addEventListener('click', () => exportarCsvBtn.click());
+        recarregarKanbanBtn.addEventListener('click', async () => {
+            recarregarKanbanBtn.classList.add('animate-spin');
+            await sincronizarListasSupabase();
+            await sincronizarHistoricoDaPlanilha();
+            popularMesesKanban();
+            renderizarKanban();
+            recarregarKanbanBtn.classList.remove('animate-spin');
+        });
+
+        novaListaBtn.addEventListener('click', async () => {
+            const nome = (prompt('Nome da nova lista (status):') || '').trim();
+            if (!nome) return;
+            const listas = lerListasStatus();
+            if (listas.some(l => l.nome.toLowerCase() === nome.toLowerCase())) {
+                alert('Já existe uma lista com esse nome.');
+                return;
+            }
+            const cores = ['pink', 'purple', 'teal', 'blue', 'yellow', 'green', 'slate'];
+            const nova = {
+                id: 'custom_' + Date.now(),
+                nome,
+                cor: cores[listas.length % cores.length],
+                ordem: listas.length + 1
+            };
+            listas.push(nova);
+            localStorage.setItem(LISTAS_STORAGE_KEY, JSON.stringify(listas));
+            renderizarKanban();
+            try {
+                await fetch(`${SUPABASE_URL}/rest/v1/status_listas`, {
+                    method: 'POST',
+                    headers: { ...SUPABASE_HEADERS, 'Prefer': 'return=minimal' },
+                    body: JSON.stringify(nova)
+                });
+            } catch (err) {
+                console.warn('Falha ao salvar nova lista no Supabase:', err);
+            }
+        });
+
+        kanbanBoard.addEventListener('change', (e) => {
+            const sel = e.target.closest('select[data-kanban-status]');
+            if (sel) moverCardParaStatus(sel.dataset.kanbanStatus, sel.value);
+        });
+
+        kanbanBoard.addEventListener('click', async (e) => {
+            const delListaBtn = e.target.closest('button[data-del-lista]');
+            if (delListaBtn) {
+                const idLista = delListaBtn.dataset.delLista;
+                if (!confirm('Deseja excluir esta lista personalizada?')) return;
+                const listas = lerListasStatus().filter(l => l.id !== idLista);
+                localStorage.setItem(LISTAS_STORAGE_KEY, JSON.stringify(listas));
+                renderizarKanban();
+                try {
+                    await fetch(`${SUPABASE_URL}/rest/v1/status_listas?id=eq.${encodeURIComponent(idLista)}`, {
+                        method: 'DELETE',
+                        headers: SUPABASE_HEADERS
+                    });
+                } catch {}
+                return;
+            }
+
+            const btn = e.target.closest('button[data-kacao]');
+            if (!btn) return;
+            const acao = btn.dataset.kacao;
+            const id = btn.dataset.id;
+            const item = lerHistorico().find(p => String(p.id) === String(id));
+            if (!item) return;
+
+            if (acao === 'visualizar') {
+                await abrirPreviewPorDados(item);
+            } else if (acao === 'pdf') {
+                await montarEBaixarPDF(item);
+            } else if (acao === 'whatsapp') {
+                abrirWhatsAppProposta(item);
+            } else if (acao === 'editar') {
+                nomeClienteInput.value = item.nomeCliente;
+                tempoShowInput.value = item.tempoShow;
+                document.getElementById('tipoSelect').value = item.tipo;
+                atualizarVisibilidadeCampos();
+                const dtEvNorm = normalizarData(item.dataEvento);
+                if (dtEvNorm && dtEvNorm.includes('/')) {
+                    const [d, m, y] = dtEvNorm.split('/');
+                    dataEventoInput.value = `${y}-${m}-${d}`;
+                } else {
+                    dataEventoInput.value = '';
+                }
+                horarioEventoInput.value = item.horarioEvento || '';
+                localEventoInput.value = item.localEvento || '';
+                formatoEventoInput.value = item.formatoEvento || '';
+                contadorFormatoEvento.textContent = `${formatoEventoInput.value.length}/60`;
+                qtdPessoasInput.value = item.qtdPessoas || '';
+                investimentoInput.value = item.investimento;
+                observacaoInput.value = item.observacao || '';
+                contadorObs.textContent = `${observacaoInput.value.length}/80`;
+                idEmEdicao = item.id;
+                propostaOriginalEdicao = { ...item };
+                textoBannerEdicao.textContent = `Editando proposta de ${item.nomeCliente}`;
+                bannerEdicao.classList.remove('hidden');
+                navegarPara('gerar');
+            } else if (acao === 'excluir') {
+                if (!confirm(`Deseja realmente excluir a proposta de "${item.nomeCliente}"?`)) return;
+                const novaLista = lerHistorico().filter(p => String(p.id) !== String(id));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(novaLista));
+                atualizarContadorHistorico();
+                renderizarKanban();
+                try {
+                    await fetch(`${SUPABASE_URL}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                        headers: SUPABASE_HEADERS
+                    });
+                } catch {}
+            }
+        });
+
+        popularMesesKanban();
 
         window.onload = carregarDadosDoGoogleSheets;
         gerarBtn.addEventListener('click', gerarPDF);
